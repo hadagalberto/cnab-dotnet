@@ -89,9 +89,15 @@ public class Cnab240RetornoBancosAdicionaisTests
         return [header, lote, t, u, trailerLote, trailerArquivo];
     }
 
+    // Plano de melhorias 2026-12, item 4: este helper monta T/U nas posições
+    // FEBRABAN V10.9, então só vale para bancos cujo T de retorno segue o
+    // FEBRABAN. O Itaú (341) saiu daqui: o manual (jan/2017, p. 14) reparte o
+    // nosso número em carteira 38-40 / nosso número 41-48 / DAC 49 e é
+    // coberto por Cnab240RetornoItauTests com linha literal do manual. Para
+    // 237, 748 e 208 não foi possível abrir o manual CNAB 240 durante a
+    // revisão: o teste prova apenas a leitura FEBRABAN, não o layout do banco.
     [Theory]
     [InlineData(237, 6, "08")]
-    [InlineData(341, 6, "03")]
     [InlineData(748, 6, "P1")]
     [InlineData(208, 85, "00")]
     public void Retorno_ParseiaOcorrenciasValoresEDataDeTodosOsBancos(int codigo, int ocorrencia, string motivos)

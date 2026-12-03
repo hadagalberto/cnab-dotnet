@@ -21,8 +21,21 @@ public sealed record ItemRetorno240
     /// <summary>Linha original do segmento U, quando pareado com um T.</summary>
     public string? LinhaValores { get; init; }
 
-    /// <summary>Segmento T, quando presente.</summary>
+    /// <summary>
+    /// Segmento T, quando presente. No layout próprio do Santander (H7815) os
+    /// campos são lidos de <see cref="TituloSantander"/> e projetados aqui com
+    /// o mesmo significado (nosso número, vencimento, valor, tarifa, motivos).
+    /// </summary>
     public SegmentoT240? Titulo { get; init; }
+
+    /// <summary>Segmento T no layout próprio do Santander (H7815), quando for o caso.</summary>
+    public SegmentoTSantander240? TituloSantander { get; init; }
+
+    /// <summary>
+    /// Segmento T no layout do Itaú (carteira 38-40, nosso número 41-48, DAC
+    /// 49, código de liquidação 222-223), quando o banco for 341.
+    /// </summary>
+    public SegmentoTItau240? TituloItau { get; init; }
 
     /// <summary>Segmento U, quando presente.</summary>
     public SegmentoU240? Valores { get; init; }
@@ -91,6 +104,12 @@ public sealed record Retorno240
 
     /// <summary>Perfil do banco usado na leitura.</summary>
     public required PerfilBanco240 Perfil { get; init; }
+
+    /// <summary>
+    /// <see langword="true"/> quando o arquivo segue o layout próprio de
+    /// cobrança do Santander (H7815), e não o FEBRABAN puro (H7817).
+    /// </summary>
+    public bool LayoutSantanderH7815 { get; init; }
 }
 
 /// <summary>
@@ -114,7 +133,10 @@ public static class LeitorRetorno240
             throw new CampoCnabException("Arquivo retorno incompleto: esperado header, lote e trailer.");
         }
 
-        var header = RegistroCnab<HeaderArquivo240>.Ler(linhas[0], 1);
+        var h7815 = EhSantanderH7815(linhas[0]);
+        var header = h7815
+            ? ProjetarHeaderArquivo(RegistroCnab<HeaderArquivoRetornoSantander240>.Ler(linhas[0], 1))
+            : RegistroCnab<HeaderArquivo240>.Ler(linhas[0], 1);
         if (header.TipoRegistro != Codigos240.HeaderArquivo)
         {
             throw new CampoCnabException(
@@ -142,7 +164,7 @@ public static class LeitorRetorno240
             switch (tipo)
             {
                 case Codigos240.HeaderLote:
-                    loteAtual = NovoLote(linha, numeroLinha, emissor, perfil) with { LinhaHeader = linha };
+                    loteAtual = NovoLote(linha, numeroLinha, perfil, h7815) with { LinhaHeader = linha };
                     lotes.Add(loteAtual);
                     break;
                 case Codigos240.Detalhe:
@@ -151,7 +173,7 @@ public static class LeitorRetorno240
                         throw new CampoCnabException("Detalhe fora de lote.", null, numeroLinha);
                     }
 
-                    AdicionarDetalhe(loteAtual, linha, numeroLinha, emissor);
+                    AdicionarDetalhe(loteAtual, linha, numeroLinha, emissor, h7815);
                     break;
                 case Codigos240.TrailerLote:
                     if (loteAtual is null)
@@ -185,8 +207,116 @@ public static class LeitorRetorno240
             TrailerArquivo = trailerArquivo,
             LinhaTrailerArquivo = trailerArquivo is null ? null : linhas[^1],
             Perfil = perfil,
+            LayoutSantanderH7815 = h7815,
         };
     }
+
+    /// <summary>
+    /// O Santander publica dois layouts de cobrança CNAB 240: o próprio
+    /// (H7815) e o FEBRABAN puro (H7817). No header de arquivo do H7815 a
+    /// posição 17 é o tipo de inscrição (1/2) após 8 brancos (9-16); no
+    /// FEBRABAN, 9-17 são brancos e o tipo de inscrição está na posição 18.
+    /// </summary>
+    private static bool EhSantanderH7815(string header) =>
+        header.Length == Codigos240.TamanhoRegistro
+            && header.StartsWith("033", StringComparison.Ordinal)
+            && header[16] is '1' or '2'
+            && string.IsNullOrWhiteSpace(header.Substring(8, 8));
+
+    private static HeaderArquivo240 ProjetarHeaderArquivo(HeaderArquivoRetornoSantander240 h) => new()
+    {
+        Banco = h.Banco,
+        Lote = h.Lote,
+        TipoRegistro = h.TipoRegistro,
+        TipoInscricaoEmpresa = h.TipoInscricaoEmpresa,
+        NumeroInscricaoEmpresa = h.NumeroInscricaoEmpresa,
+        Convenio = h.CodigoBeneficiario,
+        Agencia = h.Agencia,
+        DvAgencia = h.DvAgencia,
+        Conta = h.Conta,
+        DvConta = h.DvConta,
+        NomeEmpresa = h.NomeEmpresa,
+        NomeBanco = h.NomeBanco,
+        CodigoRemessaRetorno = h.CodigoRemessaRetorno,
+        DataGeracao = h.DataGeracao,
+        NumeroSequencialArquivo = h.NumeroSequencialArquivo,
+        VersaoLayout = h.VersaoLayout,
+    };
+
+    private static HeaderLoteCobranca240 ProjetarHeaderLote(HeaderLoteRetornoSantander240 h) => new()
+    {
+        Banco = h.Banco,
+        Lote = h.Lote,
+        TipoRegistro = h.TipoRegistro,
+        TipoOperacao = h.TipoOperacao,
+        TipoServico = h.TipoServico,
+        VersaoLayoutLote = h.VersaoLayoutLote,
+        TipoInscricaoEmpresa = h.TipoInscricaoEmpresa,
+        NumeroInscricaoEmpresa = h.NumeroInscricaoEmpresa,
+        Convenio = h.CodigoBeneficiario,
+        Agencia = h.Agencia,
+        DvAgencia = h.DvAgencia,
+        Conta = h.Conta,
+        DvConta = h.DvConta,
+        NomeEmpresa = h.NomeEmpresa,
+        NumeroRemessaRetorno = h.NumeroRetorno,
+        DataGravacao = h.DataGravacao,
+    };
+
+    private static SegmentoT240 ProjetarSegmentoT(SegmentoTItau240 t) => new()
+    {
+        Banco = t.Banco,
+        Lote = t.Lote,
+        TipoRegistro = t.TipoRegistro,
+        Sequencial = t.Sequencial,
+        Segmento = t.Segmento,
+        CodigoMovimento = t.CodigoMovimento,
+        Agencia = t.Agencia,
+        Conta = t.Conta,
+        DvAgenciaConta = t.DacAgenciaConta,
+        NossoNumero = t.NossoNumero,
+        Carteira = t.Carteira,
+        NumeroDocumento = t.SeuNumero,
+        DataVencimento = t.DataVencimento,
+        Valor = t.Valor,
+        AgenciaCobradora = t.AgenciaCobradora,
+        DvAgenciaCobradora = t.DvAgenciaCobradora,
+        IdentificacaoTituloEmpresa = t.IdentificacaoTituloEmpresa,
+        TipoInscricaoPagador = t.TipoInscricaoPagador,
+        NumeroInscricaoPagador = t.NumeroInscricaoPagador,
+        NomePagador = t.NomePagador,
+        ValorTarifa = t.ValorTarifa,
+        MotivoOcorrencia = t.Erros,
+    };
+
+    private static SegmentoT240 ProjetarSegmentoT(SegmentoTSantander240 t) => new()
+    {
+        Banco = t.Banco,
+        Lote = t.Lote,
+        TipoRegistro = t.TipoRegistro,
+        Sequencial = t.Sequencial,
+        Segmento = t.Segmento,
+        CodigoMovimento = t.CodigoMovimento,
+        Agencia = t.Agencia,
+        DvAgencia = t.DvAgencia,
+        Conta = t.Conta,
+        DvConta = t.DvConta,
+        NossoNumero = t.NossoNumero,
+        Carteira = t.Carteira.Length == 1 && char.IsAsciiDigit(t.Carteira[0]) ? t.Carteira[0] - '0' : 0,
+        NumeroDocumento = t.SeuNumero,
+        DataVencimento = t.DataVencimento,
+        Valor = t.Valor,
+        BancoCobrador = t.BancoCobrador,
+        AgenciaCobradora = t.AgenciaCobradora,
+        DvAgenciaCobradora = t.DvAgenciaCobradora,
+        IdentificacaoTituloEmpresa = t.IdentificacaoTituloEmpresa,
+        CodigoMoeda = t.CodigoMoeda,
+        TipoInscricaoPagador = t.TipoInscricaoPagador,
+        NumeroInscricaoPagador = t.NumeroInscricaoPagador,
+        NomePagador = t.NomePagador,
+        ValorTarifa = t.ValorTarifa,
+        MotivoOcorrencia = t.MotivoOcorrencia,
+    };
 
     /// <summary>
     /// Devolve as linhas do retorno exatamente como foram lidas. Os registros
@@ -250,8 +380,16 @@ public static class LeitorRetorno240
             : throw new CampoCnabException("Tipo de registro não numérico", "Tipo de Registro", numeroLinha, 8, 1);
     }
 
-    private static LoteRetorno240 NovoLote(string linha, int numeroLinha, Banco banco, PerfilBanco240 perfil)
+    private static LoteRetorno240 NovoLote(string linha, int numeroLinha, PerfilBanco240 perfil, bool h7815)
     {
+        if (h7815)
+        {
+            return new LoteRetorno240
+            {
+                HeaderCobranca = ProjetarHeaderLote(RegistroCnab<HeaderLoteRetornoSantander240>.Ler(linha, numeroLinha)),
+            };
+        }
+
         var operacao = linha.Substring(8, 1);
         var servico = linha.Substring(9, 2);
         if (operacao == perfil.OperacaoCobrancaRetorno.ToString()
@@ -270,16 +408,24 @@ public static class LeitorRetorno240
     }
 
     private static void AdicionarDetalhe(
-        LoteRetorno240 lote, string linha, int numeroLinha, Banco banco)
+        LoteRetorno240 lote, string linha, int numeroLinha, Banco banco, bool h7815)
     {
         var segmento = linha.Substring(13, 1);
         if (segmento == Codigos240.SegmentoT.ToString())
         {
-            var titulo = RegistroCnab<SegmentoT240>.Ler(linha, numeroLinha);
+            var santander = h7815 ? RegistroCnab<SegmentoTSantander240>.Ler(linha, numeroLinha) : null;
+            var itau = banco.Codigo == Bancos.Itau.Codigo
+                ? RegistroCnab<SegmentoTItau240>.Ler(linha, numeroLinha)
+                : null;
+            var titulo = santander is not null ? ProjetarSegmentoT(santander)
+                : itau is not null ? ProjetarSegmentoT(itau)
+                : RegistroCnab<SegmentoT240>.Ler(linha, numeroLinha);
             var codigo = titulo.CodigoMovimento.ToString("00", CultureInfo.InvariantCulture);
             lote.Itens.Add(new ItemRetorno240(linha)
             {
                 Titulo = titulo,
+                TituloSantander = santander,
+                TituloItau = itau,
                 Ocorrencia = TabelasOcorrencias.Obter(banco, codigo),
                 Motivos = InterpretarMotivos(titulo.MotivoOcorrencia, banco),
             });
