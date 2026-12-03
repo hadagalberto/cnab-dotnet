@@ -52,20 +52,24 @@ public class JurosMultaDescontoTests
     // menos juros). Agora o percentual diário é convertido no valor por dia
     // (código 1), que a C018/C020 definem sem ambiguidade.
     // ------------------------------------------------------------------
+    //
+    // Santander: a data esperada era 21122026, o que codificava um defeito.
+    // H7815 nota 22: "Informar nesse campo a data do vencimento nos casos de
+    // código de mora 1,2 ou 4" — vencimento 20/12/2026.
     [Theory]
-    [InlineData(1)]
-    [InlineData(33)]
-    [InlineData(104)]
-    [InlineData(208)]
-    [InlineData(237)]
-    [InlineData(748)]
-    [InlineData(756)]
-    public void Segmento240P_PercentualDiario_GravadoComoValorPorDia(int banco)
+    [InlineData(1, "21122026")]
+    [InlineData(33, "20122026")]
+    [InlineData(104, "21122026")]
+    [InlineData(208, "21122026")]
+    [InlineData(237, "21122026")]
+    [InlineData(748, "21122026")]
+    [InlineData(756, "21122026")]
+    public void Segmento240P_PercentualDiario_GravadoComoValorPorDia(int banco, string dataJuros)
     {
         var p = SegmentoP(banco, NovoJuros(TipoJuros.PercentualDiario, "0.1"));
 
         Assert.Equal("1", Pos(p, 118, 118));
-        Assert.Equal("21122026", Pos(p, 119, 126));
+        Assert.Equal(dataJuros, Pos(p, 119, 126));
         Assert.Equal("000000000000150", Pos(p, 127, 141));
     }
 
@@ -315,6 +319,75 @@ public class JurosMultaDescontoTests
 
         var erro = Assert.Throws<ArgumentException>(() => GeradorRemessa400.GerarLinhas(remessa));
         Assert.Contains("0,00", erro.Message, StringComparison.Ordinal);
+    }
+
+    // ------------------------------------------------------------------
+    // Santander H7815 V6, notas 21 e 22. Nota 22: "Informar nesse campo a
+    // data do vencimento nos casos de código de mora 1,2 ou 4." Para os
+    // códigos 5 (tolerância valor por dia) e 6 (tolerância taxa mensal) "poderá
+    // ser informada uma data de juros diferente e maior do que a data de
+    // vencimento", e "Após esta data passará a ser cobrado" o juro.
+    //
+    // Leitura usada: com 1/2 a data é o vencimento e o juro corre a partir do
+    // dia seguinte; a data da nota 22 é, então, o último dia sem juros. Como
+    // Juros.DataInicio é o primeiro dia cobrado, grava-se DataInicio − 1 dia.
+    // Se isso cai no vencimento ou antes, vale 1/2 com o vencimento; se cai
+    // depois, 5/6. O rótulo da nota 21 ("cobrar juros a partir de") admite a
+    // leitura de um dia a menos; a nota 22, que é a regra do campo, diz
+    // "após".
+    // Vencimento do fixture: 20/12/2026.
+    // ------------------------------------------------------------------
+    [Theory]
+    [InlineData(21)]
+    [InlineData(20)]
+    [InlineData(10)]
+    public void Santander_JurosAteODiaSeguinte_Codigo1ComVencimento(int dia)
+    {
+        var juros = NovoJuros(TipoJuros.ValorDiario, "0.50") with { DataInicio = new DateOnly(2026, 12, dia) };
+        var p = SegmentoP(33, juros);
+
+        Assert.Equal("1", Pos(p, 118, 118));
+        Assert.Equal("20122026", Pos(p, 119, 126));
+        Assert.Equal("000000000000050", Pos(p, 127, 141));
+    }
+
+    // Juro a partir de 25/12: último dia sem juros 24/12, depois do
+    // vencimento, então tolerância. Valores: R$ 0,50; 0,1% ao dia sobre
+    // R$ 1.500,50 = R$ 1,50 (código 5, valor por dia); 2% a.m. (código 6).
+    [Theory]
+    [InlineData(TipoJuros.ValorDiario, "0.50", "5", "000000000000050")]
+    [InlineData(TipoJuros.PercentualDiario, "0.1", "5", "000000000000150")]
+    [InlineData(TipoJuros.PercentualMensal, "2", "6", "000000000000200")]
+    public void Santander_JurosDepoisDoDiaSeguinte_CodigoTolerancia(TipoJuros tipo, string valor, string codigo, string esperado)
+    {
+        var juros = NovoJuros(tipo, valor) with { DataInicio = new DateOnly(2026, 12, 25) };
+        var p = SegmentoP(33, juros);
+
+        Assert.Equal(codigo, Pos(p, 118, 118));
+        Assert.Equal("24122026", Pos(p, 119, 126));
+        Assert.Equal(esperado, Pos(p, 127, 141));
+    }
+
+    // Taxa mensal com juro a partir do dia seguinte: código 2 e vencimento.
+    [Fact]
+    public void Santander_TaxaMensalAPartirDoDiaSeguinte_Codigo2ComVencimento()
+    {
+        var p = SegmentoP(33, NovoJuros(TipoJuros.PercentualMensal, "2"));
+
+        Assert.Equal("2", Pos(p, 118, 118));
+        Assert.Equal("20122026", Pos(p, 119, 126));
+    }
+
+    // O golden do Santander tem juros R$ 0,50 a partir de 21/12/2026. Os
+    // bytes 119-126 do P foram editados à mão de 21122026 para 20122026
+    // (nota 22: vencimento para o código 1).
+    [Fact]
+    public void GoldenSantander_DataJurosIgualAoVencimento()
+    {
+        var linhas = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Golden", "033_cobranca_240.rem")).Split("\r\n");
+        var p = linhas.Single(l => l.Length == 240 && l[7] == '3' && l[13] == 'P');
+        Assert.Equal("120122026", p.Substring(117, 9));
+        Assert.Equal("20122026", p.Substring(77, 8));
     }
 
     private static Juros NovoJuros(TipoJuros tipo, string valor) => new()

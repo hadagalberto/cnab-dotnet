@@ -165,7 +165,11 @@ public sealed record Juros
     /// </summary>
     public required decimal Valor { get; init; }
 
-    /// <summary>Data a partir da qual o juro é cobrado.</summary>
+    /// <summary>
+    /// Primeiro dia em que o juro é cobrado. A maioria dos layouts grava esta
+    /// data; o Santander 240 grava o vencimento (códigos 1/2) ou o dia anterior
+    /// a ela (tolerância, códigos 5/6), conforme a nota 22 do H7815.
+    /// </summary>
     public required DateOnly DataInicio { get; init; }
 
     /// <summary>Valida o juro (valor positivo).</summary>

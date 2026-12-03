@@ -766,6 +766,7 @@ public static class GeradorRemessa240
                 "Nosso número Santander deve ter 12 dígitos (sem DV) ou 13 com DV válido.", "NossoNumero"),
         };
         var juros = JurosSegmentoP(remessa.Banco.Codigo, titulo);
+        var jurosSantander = JurosSantander(titulo, juros.Codigo);
         var protesto = ProtestoSegmentoP(remessa.Banco.Codigo, movimento, titulo.Protesto);
         return new SegmentoPSantander240
         {
@@ -788,8 +789,8 @@ public static class GeradorRemessa240
             Especie = OpcoesGeracao240.CodigoEspecie(remessa, titulo.Especie),
             Aceite = "N",
             DataEmissao = titulo.DataEmissao,
-            CodigoJurosMora = juros.Codigo,
-            DataJurosMora = titulo.Juros?.DataInicio,
+            CodigoJurosMora = jurosSantander.Codigo,
+            DataJurosMora = jurosSantander.Data,
             ValorJurosMora = juros.Valor,
             CodigoDesconto = titulo.Desconto is null ? 0 : 1,
             DataDesconto = titulo.Desconto?.DataLimite,
@@ -799,6 +800,38 @@ public static class GeradorRemessa240
             CodigoProtesto = protesto.Codigo,
             DiasProtesto = protesto.Dias,
         };
+    }
+
+    /// <summary>
+    /// Santander H7815 V6, notas 21 e 22. Nota 22: "Informar nesse campo a
+    /// data do vencimento nos casos de código de mora 1,2 ou 4"; com 5
+    /// (tolerância valor por dia) ou 6 (tolerância taxa mensal) a data pode
+    /// ser maior que o vencimento, e "Após esta data passará a ser cobrado"
+    /// o juro. A data gravada é, então, o último dia sem juros:
+    /// <see cref="Juros.DataInicio"/> − 1 dia. Se cai no vencimento ou antes,
+    /// grava 1/2 com o vencimento (o juro não corre antes dele); se cai
+    /// depois, 5 no lugar de 1 e 6 no lugar de 2. Antes saía 1/2 com a data
+    /// de início, que a nota 22 não aceita.
+    /// </summary>
+    private static (int Codigo, DateOnly? Data) JurosSantander(Titulo titulo, int codigo)
+    {
+        if (titulo.Juros is not { } juros || titulo.DataVencimento is not { } vencimento)
+        {
+            return (codigo, titulo.Juros?.DataInicio);
+        }
+
+        var ultimoDiaSemJuros = juros.DataInicio.AddDays(-1);
+        if (ultimoDiaSemJuros <= vencimento)
+        {
+            return (codigo, vencimento);
+        }
+
+        return (codigo switch
+        {
+            1 => 5,
+            2 => 6,
+            _ => codigo,
+        }, ultimoDiaSemJuros);
     }
 
     private static SegmentoQ240 MontarSegmentoQ(

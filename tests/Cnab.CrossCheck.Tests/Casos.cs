@@ -225,7 +225,13 @@ public static class Geracao
             ValorJurosDia = caso.SemJuros ? 0m : caso.ValorJurosDiaBnc,
             // Sem juros, data mínima: a BoletoNetCore grava zeros em 119-126,
             // como esta biblioteca (Sicredi 28.3P aceita "preenchida com zeros").
-            DataJuros = caso.SemJuros ? DateTime.MinValue : InicioEncargos.ToDateTime(TimeOnly.MinValue),
+            // Santander: a BoletoNetCore grava DataJuros como recebe, então o
+            // chamador informa o que a nota 22 do H7815 pede para o código 1:
+            // o vencimento. Esta biblioteca recebe o primeiro dia cobrado
+            // (21/12) e converte; o oráculo da data é o manual, em
+            // JurosMultaDescontoTests.Santander_*.
+            DataJuros = caso.SemJuros ? DateTime.MinValue
+                : (caso.Banco == 33 ? Vencimento : InicioEncargos).ToDateTime(TimeOnly.MinValue),
             TipoJuros = Bnc.TipoJuros.Simples,
             PercentualMulta = 2.00m,
             DataMulta = InicioEncargos.ToDateTime(TimeOnly.MinValue),
