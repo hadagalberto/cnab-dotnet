@@ -163,4 +163,151 @@ public class Cnab240RemessaTests
         Assert.Contains("\r\n", conteudo, StringComparison.Ordinal);
         Assert.DoesNotContain("\n\n", conteudo, StringComparison.Ordinal);
     }
+
+    // ------------------------------------------------------------------
+    // Plano de melhorias 2026-12, item 3. Fonte: "Particularidades BB —
+    // Leiaute CNAB 240", novembro/2026 (bb.com.br/docs/pub/emp/empl/dwn/
+    // CNAB240SegPQRSTY.pdf). Campo 07.0 (header de arquivo 33-52) e 11.1
+    // (header de lote 34-53): "Preencher com 9999999990014CCVVV , onde
+    // 999999999 = convênio alinhado à direita com zeros à esquerda; 0014 para
+    // cobrança cedente; CC = carteira; VVV = variação; e preencher as duas
+    // últimas posições com brancos". Convênio 1234567, carteira 17, variação
+    // 019 → "001234567" + "0014" + "17" + "019" + "  ".
+    // ------------------------------------------------------------------
+    [Fact]
+    public void BancoDoBrasil_HeaderConvenioNoFormatoBb()
+    {
+        var linhas = GeradorRemessa240.GerarLinhas(RemessaBbConvenio7());
+        Assert.Equal("001234567001417019  ", linhas[0].Substring(32, 20));
+        Assert.Equal("001234567001417019  ", linhas[1].Substring(33, 20));
+    }
+
+    [Fact]
+    public void BancoDoBrasil_RemessaDeTeste_GravaTsNoHeaderDeLote()
+    {
+        // 11.1 BB5 (header de lote 52-53): "TS" identifica remessa de testes.
+        // O header de arquivo (07.0) não tem campo de teste: 51-52 = brancos.
+        var linhas = GeradorRemessa240.GerarLinhas(RemessaBbConvenio7() with { RemessaTesteBb = true });
+        Assert.Equal("001234567001417019  ", linhas[0].Substring(32, 20));
+        Assert.Equal("001234567001417019TS", linhas[1].Substring(33, 20));
+    }
+
+    [Theory]
+    [InlineData("", "019", "CarteiraBb")]
+    [InlineData("17", "", "VariacaoCarteiraBb")]
+    [InlineData("1", "019", "CarteiraBb")]
+    [InlineData("17", "19", "VariacaoCarteiraBb")]
+    public void BancoDoBrasil_SemCarteiraOuVariacao_Rejeitado(string carteira, string variacao, string campo)
+    {
+        var remessa = RemessaBbConvenio7() with { CarteiraBb = carteira, VariacaoCarteiraBb = variacao };
+        var erro = Assert.Throws<ArgumentException>(() => GeradorRemessa240.GerarLinhas(remessa));
+        Assert.Equal(campo, erro.ParamName);
+        Assert.Contains(campo, erro.Message, StringComparison.Ordinal);
+    }
+
+    // Campo 14.3P (posição 58), Particularidades BB: "1 – para carteira
+    // 11/12 na modalidade Simples; 2 ou 3 – para carteira 11/17 modalidade
+    // Vinculada/Caucionada e carteira 31; 4 – para carteira 11/17 modalidade
+    // Descontada e carteira 51; 7 – para carteira 17 modalidade Simples".
+    [Theory]
+    [InlineData("11", CarteiraCobranca240.Simples, '1')]
+    [InlineData("12", CarteiraCobranca240.Simples, '1')]
+    [InlineData("17", CarteiraCobranca240.Simples, '7')]
+    [InlineData("17", CarteiraCobranca240.Vinculada, '2')]
+    [InlineData("11", CarteiraCobranca240.Caucionada, '3')]
+    [InlineData("17", CarteiraCobranca240.Descontada, '4')]
+    [InlineData("31", CarteiraCobranca240.Simples, '2')]
+    [InlineData("51", CarteiraCobranca240.Simples, '4')]
+    public void BancoDoBrasil_SegmentoP_CodigoDaCarteiraDoManual(string carteira, CarteiraCobranca240 modalidade, char esperado)
+    {
+        var remessa = ComCarteira(RemessaBbConvenio7(), carteira) with
+        {
+            Opcoes = new OpcoesGeracao240 { ClassificarCarteira = _ => modalidade },
+        };
+        var p = GeradorRemessa240.GerarLinhas(remessa)[2];
+        Assert.Equal('P', p[13]);
+        Assert.Equal(esperado, p[57]);
+    }
+
+    [Theory]
+    [InlineData("109")]
+    [InlineData("18")]
+    public void SegmentoP_CarteiraDesconhecida_Rejeitada(string carteira)
+    {
+        // Antes, "109" virava 9 (último dígito) sem aviso.
+        var remessa = ComCarteira(RemessaBbConvenio7(), carteira);
+        var erro = Assert.Throws<ArgumentException>(() => GeradorRemessa240.GerarLinhas(remessa));
+        Assert.Contains(carteira, erro.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(104, '1')]
+    [InlineData(237, '1')]
+    [InlineData(748, '1')]
+    [InlineData(756, '1')]
+    [InlineData(33, '1')]
+    public void SegmentoP_CarteiraSimples_UsaC006(int banco, char esperado)
+    {
+        // FEBRABAN V10.9, C006: '1' = cobrança simples (o título usa a
+        // carteira "109"/"19", cujo último dígito era gravado antes). Santander
+        // H7815 v6, nota 5: '1' = cobrança simples.
+        var linhas = GeradorRemessa240.GerarLinhas(Milestone3Fixtures.Remessa240(Bancos.Obter(banco)));
+        var p = linhas.Single(l => l[7] == '3' && l[13] == 'P');
+        Assert.Equal(esperado, p[57]);
+    }
+
+    [Fact]
+    public void Santander_ModalidadeVinculada_SemCodigoPublicado_Rejeitada()
+    {
+        var remessa = Milestone3Fixtures.Remessa240(Bancos.Santander) with
+        {
+            Opcoes = new OpcoesGeracao240 { ClassificarCarteira = _ => CarteiraCobranca240.Vinculada },
+        };
+        Assert.Throws<ArgumentException>(() => GeradorRemessa240.GerarLinhas(remessa));
+    }
+
+    [Theory]
+    [InlineData("001_cobranca_240.rem")]
+    [InlineData("bb_cobranca.rem")]
+    public void GoldenBb_ConvenioECarteiraLiteraisDoManual(string arquivo)
+    {
+        // Bytes editados à mão a partir do manual (convênio 1234, carteira 17,
+        // variação 019; P58 = 7), não regenerados pelo gerador.
+        var linhas = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Golden", arquivo)).Split("\r\n");
+        Assert.Equal("000001234001417019  ", linhas[0].Substring(32, 20));
+        Assert.Equal("000001234001417019  ", linhas[1].Substring(33, 20));
+        Assert.Equal('7', linhas.Single(l => l.Length == 240 && l[13] == 'P')[57]);
+    }
+
+    private static Remessa240 RemessaBbConvenio7()
+    {
+        // Convênio de 7 posições: nosso número = convênio (7) + sequencial (10),
+        // sem DV (Particularidades BB, 13.3P, item c).
+        var remessa = Cnab240Fixtures.RemessaCobranca(Bancos.BancoDoBrasil, convenio: "1234567");
+        return ComNossoNumero(remessa, "0000000002");
+    }
+
+    private static Remessa240 ComNossoNumero(Remessa240 remessa, string nossoNumero) =>
+        remessa with
+        {
+            LotesCobranca =
+            [
+                remessa.LotesCobranca[0] with
+                {
+                    Titulos = [remessa.LotesCobranca[0].Titulos[0] with { NossoNumero = nossoNumero }],
+                },
+            ],
+        };
+
+    private static Remessa240 ComCarteira(Remessa240 remessa, string carteira) =>
+        remessa with
+        {
+            LotesCobranca =
+            [
+                remessa.LotesCobranca[0] with
+                {
+                    Titulos = [remessa.LotesCobranca[0].Titulos[0] with { Carteira = carteira }],
+                },
+            ],
+        };
 }

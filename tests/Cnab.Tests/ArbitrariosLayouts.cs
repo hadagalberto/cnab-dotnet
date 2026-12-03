@@ -119,6 +119,8 @@ public static class ArbitrariosLayouts
             Convenio = "1234",
             CodigoProduto = "009",
             CodigoBeneficiario = "00623",
+            CarteiraBb = codigo == 1 ? "17" : string.Empty,
+            VariacaoCarteiraBb = codigo == 1 ? "019" : string.Empty,
             LotesCobranca = lotes,
         };
     }
@@ -198,6 +200,7 @@ public static class ArbitrariosLayouts
             237 => "19",
             748 => "1",
             77 => "112",
+            1 => "17", // BB: carteira 17 simples (Particularidades BB, 14.3P)
             _ => "1",
         },
         Pagador = new Pagador

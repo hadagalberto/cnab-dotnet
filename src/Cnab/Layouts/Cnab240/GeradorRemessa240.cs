@@ -126,6 +126,28 @@ public sealed record Remessa240
     /// </summary>
     public string CodigoProduto { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Carteira de cobrança do convênio BB (2 dígitos, por exemplo "17"),
+    /// obrigatória para cobrança no Banco do Brasil. Compõe o campo "código do
+    /// convênio no banco" (header de arquivo 33-52 e header de lote 34-53) no
+    /// formato "9999999990014CCVVV  " da publicação "Particularidades BB —
+    /// Leiaute CNAB 240" (novembro/2026), campos 07.0/11.1 BB3.
+    /// </summary>
+    public string CarteiraBb { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Variação da carteira de cobrança BB (3 dígitos, por exemplo "019"),
+    /// obrigatória para cobrança no Banco do Brasil (campos 07.0/11.1 BB4).
+    /// </summary>
+    public string VariacaoCarteiraBb { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Marca a remessa BB como arquivo de teste: grava "TS" nas posições 52-53
+    /// do header de lote (campo 11.1 BB5). O convênio precisa estar em situação
+    /// TESTE no banco; caso contrário, o arquivo é rejeitado.
+    /// </summary>
+    public bool RemessaTesteBb { get; init; }
+
     /// <summary>Número remessa/retorno do header de lote de cobrança; usa NSA quando ausente.</summary>
     public long? NumeroRemessaRetorno { get; init; }
 
@@ -215,7 +237,9 @@ public static class GeradorRemessa240
             TipoRegistro = Codigos240.HeaderArquivo,
             TipoInscricaoEmpresa = remessa.Cedente.Documento.TipoInscricao,
             NumeroInscricaoEmpresa = Insercao(remessa.Cedente.Documento, 14),
-            Convenio = remessa.Convenio.PadRight(20),
+            Convenio = remessa.Banco.Codigo == 1 && remessa.LotesCobranca.Count > 0
+                ? ConvenioCobrancaBb(remessa, teste: false)
+                : remessa.Convenio.PadRight(20),
             Agencia = inteiro(conta.Agencia, 5, "Agência"),
             DvAgencia = conta.DvAgencia ?? string.Empty,
             Conta = ContaNoHeaderArquivo(remessa, perfil, conta),
@@ -296,7 +320,7 @@ public static class GeradorRemessa240
                 DvConta = conta.DvConta ?? string.Empty,
                 DvAgenciaConta = conta.DvAgenciaConta ?? string.Empty,
                 NossoNumero = NossoNumeroNoSegmentoP(remessa, lote.Cedente, titulo),
-                Carteira = Carteira(titulo),
+                Carteira = CodigoCarteira(remessa, titulo),
                 FormaCadastramento = 1,
                 TipoDocumento = "1",
                 IdentificacaoEmissao = 2,
@@ -675,7 +699,7 @@ public static class GeradorRemessa240
             Conta = longo(conta.Conta, 9, "Conta"),
             DvConta = conta.DvConta ?? string.Empty,
             NossoNumero = nossoComDv.PadLeft(13, '0'),
-            Carteira = Carteira(titulo),
+            Carteira = CodigoCarteira(remessa, titulo),
             FormaCadastramento = 1,
             TipoDocumento = "1",
             NumeroDocumento = titulo.NumeroDocumento,
@@ -755,11 +779,85 @@ public static class GeradorRemessa240
         _ => 0,
     };
 
-    private static int Carteira(Titulo titulo)
+    /// <summary>
+    /// Código da carteira do segmento P (posição 58, campo 14.3P). Antes era o
+    /// último dígito de <see cref="Titulo.Carteira"/>, o que transformava a
+    /// carteira BB "109" em 9 e a CAIXA "14" em 4 ("descontada"). Agora:
+    /// <list type="bullet">
+    /// <item>BB: tabela C006 da publicação "Particularidades BB — Leiaute CNAB
+    /// 240" (novembro/2026): 1 = carteira 11/12 simples; 2/3 = carteira 11/17
+    /// vinculada/caucionada e carteira 31; 4 = carteira 11/17 descontada e
+    /// carteira 51; 7 = carteira 17 simples.</item>
+    /// <item>Santander: nota 5 do H7815 v6 (fevereiro/2023): 1 = simples,
+    /// 3 = caucionada, 4 = descontada (não há código para vinculada).</item>
+    /// <item>Demais bancos: C006 FEBRABAN V10.9: 1 = simples, 2 = vinculada,
+    /// 3 = caucionada, 4 = descontada.</item>
+    /// </list>
+    /// A modalidade vem de <see cref="OpcoesGeracao240.ClassificarCarteira"/>,
+    /// a mesma que alimenta os totais por carteira do trailer de lote.
+    /// Combinações sem código publicado são rejeitadas.
+    /// </summary>
+    private static int CodigoCarteira(Remessa240 remessa, Titulo titulo)
     {
-        var digitos = new string([.. titulo.Carteira.Where(char.IsAsciiDigit)]);
-        return digitos.Length == 0 ? 1 : inteiro(digitos[^1..], 1, "Carteira");
+        var modalidade = remessa.Opcoes.ClassificarCarteira(titulo);
+        switch (remessa.Banco.Codigo)
+        {
+            case 1:
+                var carteira = new string([.. titulo.Carteira.Where(char.IsAsciiDigit)]);
+                if (carteira.Length == 0)
+                {
+                    carteira = remessa.CarteiraBb;
+                }
+
+                return (carteira, modalidade) switch
+                {
+                    ("11" or "12", CarteiraCobranca240.Simples) => 1,
+                    ("17", CarteiraCobranca240.Simples) => 7,
+                    ("11" or "17" or "31", CarteiraCobranca240.Vinculada) => 2,
+                    ("11" or "17" or "31", CarteiraCobranca240.Caucionada) => 3,
+                    ("31", CarteiraCobranca240.Simples) => 2,
+                    ("11" or "17" or "51", CarteiraCobranca240.Descontada) => 4,
+                    ("51", CarteiraCobranca240.Simples) => 4,
+                    _ => throw new ArgumentException(
+                        $"Carteira BB '{titulo.Carteira}' na modalidade {modalidade} não tem código C006 publicado "
+                            + "(Particularidades BB: carteiras 11, 12, 17, 31 e 51).",
+                        nameof(remessa)),
+                };
+            case 33:
+                return modalidade switch
+                {
+                    CarteiraCobranca240.Simples => 1,
+                    CarteiraCobranca240.Caucionada => 3,
+                    CarteiraCobranca240.Descontada => 4,
+                    _ => throw new ArgumentException(
+                        $"Santander não publica tipo de cobrança para a modalidade {modalidade} (H7815, nota 5).",
+                        nameof(remessa)),
+                };
+            default:
+                return modalidade switch
+                {
+                    CarteiraCobranca240.Simples => 1,
+                    CarteiraCobranca240.Vinculada => 2,
+                    CarteiraCobranca240.Caucionada => 3,
+                    CarteiraCobranca240.Descontada => 4,
+                    _ => throw new ArgumentOutOfRangeException(nameof(remessa), modalidade, "Modalidade de carteira desconhecida."),
+                };
+        }
     }
+
+    /// <summary>
+    /// Convênio de cobrança BB com 20 posições: convênio (9, zeros à esquerda)
+    /// + "0014" (cobrança cedente) + carteira (2) + variação (3) + 2 brancos,
+    /// ou "TS" no header de lote de um arquivo de teste. Particularidades BB —
+    /// Leiaute CNAB 240 (novembro/2026), campos 07.0 (header de arquivo 33-52)
+    /// e 11.1 (header de lote 34-53).
+    /// </summary>
+    private static string ConvenioCobrancaBb(Remessa240 remessa, bool teste) =>
+        DigitosSomente(remessa.Convenio, 9, "Convênio BB")
+            + "0014"
+            + DigitosSomente(remessa.CarteiraBb, 2, "CarteiraBb")
+            + DigitosSomente(remessa.VariacaoCarteiraBb, 3, "VariacaoCarteiraBb")
+            + (teste ? "TS" : "  ");
 
     private static string Servico(TipoPagamento tipo) => tipo switch
     {
@@ -773,6 +871,11 @@ public static class GeradorRemessa240
         if (remessa.Banco.Codigo == 104 && !string.IsNullOrWhiteSpace(remessa.CodigoBeneficiario))
         {
             return remessa.CodigoBeneficiario.PadLeft(7, '0') + new string('0', 13);
+        }
+
+        if (remessa.Banco.Codigo == 1)
+        {
+            return ConvenioCobrancaBb(remessa, remessa.RemessaTesteBb);
         }
 
         return remessa.Convenio.PadRight(20);
@@ -982,6 +1085,23 @@ public static class GeradorRemessa240
     private static decimal Valor(Dictionary<CarteiraCobranca240, (int Quantidade, decimal Valor)> map, CarteiraCobranca240 carteira) =>
         map.TryGetValue(carteira, out var valor) ? valor.Valor : 0m;
 
+    private static void ExigirDigitos(string valor, int minimo, int maximo, string campo)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+        {
+            throw new ArgumentException(
+                $"Banco do Brasil exige {campo} para cobrança (Particularidades BB, convênio 9999999990014CCVVV).",
+                campo);
+        }
+
+        if (valor.Length < minimo || valor.Length > maximo || !valor.All(char.IsAsciiDigit))
+        {
+            throw new ArgumentException(
+                $"{campo} BB deve ter de {minimo} a {maximo} dígitos numéricos; recebido '{valor}'.",
+                campo);
+        }
+    }
+
     private static void Validar(Remessa240 remessa)
     {
         if (remessa.NumeroSequencialArquivo is < 0 or > 999999)
@@ -994,6 +1114,13 @@ public static class GeradorRemessa240
             && remessa.CodigoProduto.Length == 0)
         {
             throw new ArgumentException("Bradesco exige o código do produto (3 posições) para cobrança.", nameof(remessa));
+        }
+
+        if (remessa.Banco.Codigo == 1 && remessa.LotesCobranca.Count > 0)
+        {
+            ExigirDigitos(remessa.Convenio, 1, 9, nameof(Remessa240.Convenio));
+            ExigirDigitos(remessa.CarteiraBb, 2, 2, nameof(Remessa240.CarteiraBb));
+            ExigirDigitos(remessa.VariacaoCarteiraBb, 3, 3, nameof(Remessa240.VariacaoCarteiraBb));
         }
 
         foreach (var lote in remessa.LotesCobranca)

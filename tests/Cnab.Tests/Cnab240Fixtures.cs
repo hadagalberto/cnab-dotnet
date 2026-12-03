@@ -45,7 +45,8 @@ internal static class Cnab240Fixtures
         DataEmissao = new DateOnly(2026, 11, 20),
         DataVencimento = new DateOnly(2026, 12, 20),
         Valor = 1500.50m,
-        Carteira = "1",
+        // BB: carteira 17 simples (Particularidades BB, 14.3P → código 7).
+        Carteira = codigoBanco == 1 ? "17" : "1",
         Pagador = new Pagador
         {
             Nome = "PAGADOR TESTE LTDA",
@@ -76,6 +77,8 @@ internal static class Cnab240Fixtures
         DataGeracao = new DateOnly(2026, 11, 20),
         HoraGeracao = new TimeOnly(10, 15, 30),
         Convenio = convenio,
+        CarteiraBb = banco.Codigo == 1 ? "17" : string.Empty,
+        VariacaoCarteiraBb = banco.Codigo == 1 ? "019" : string.Empty,
         LotesCobranca = [LoteCobranca(Cedente(banco), banco.Codigo)],
     };
 

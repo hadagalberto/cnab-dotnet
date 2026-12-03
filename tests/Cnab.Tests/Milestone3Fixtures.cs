@@ -133,13 +133,20 @@ internal static class Milestone3Fixtures
         HoraGeracao = new TimeOnly(10, 15, 30),
         Convenio = convenio,
         CodigoProduto = "009",
+        CarteiraBb = banco.Codigo == 1 ? "17" : string.Empty,
+        VariacaoCarteiraBb = banco.Codigo == 1 ? "019" : string.Empty,
         LotesCobranca =
         [
             new LoteCobranca
             {
                 Cedente = Cedente(banco),
                 Numero = 1,
-                Titulos = [Titulo(NossoNumero240(banco.Codigo, 2), banco.Codigo == 237 ? "19" : "109")],
+                Titulos = [Titulo(NossoNumero240(banco.Codigo, 2), banco.Codigo switch
+                {
+                    1 => "17", // BB: carteira 17 simples
+                    237 => "19",
+                    _ => "109",
+                })],
             },
         ],
     };
