@@ -117,6 +117,75 @@ public class VerificacaoCruzadaTests
             ValorJurosDiaBnc = 1.00m,
         });
 
+    // Protesto no segmento P, 221-223 (36.3P código, 37.3P prazo). A
+    // BoletoNetCore grava NaoProtestar como '3' (BB, CAIXA, Bradesco, Itaú,
+    // Sicredi, Sicoob) e '0' (Santander), ProtestarDiasCorridos como '1' com o
+    // prazo, CancelamentoProtestoAutomatico como '9' (Santander, Sicredi) e
+    // NegativacaoSemProtesto como '8' (BB). Fica de fora o título sem
+    // Protesto no Itaú: aqui sai '0' ("sem instrução", nota 18) e a
+    // BoletoNetCore não tem esse caso (o padrão dela é NaoProtestar = '3').
+    public static TheoryData<string> CasosProtesto240 => Casos240;
+
+    [Theory]
+    [MemberData(nameof(CasosProtesto240))]
+    public void Protesto240_NaoProtestar_IgualABoletoNetCore(string nome) =>
+        CompararProtesto240(CasosBancos.Obter(nome) with
+        {
+            ProtestoCnab = new Protesto { Tipo = TipoProtesto.Nenhum, Dias = 10 },
+            ProtestoBnc = BoletoNetCore.TipoCodigoProtesto.NaoProtestar,
+            DiasProtestoBnc = 0,
+        });
+
+    [Theory]
+    [MemberData(nameof(CasosProtesto240))]
+    public void Protesto240_DiasCorridos_IgualABoletoNetCore(string nome) =>
+        CompararProtesto240(CasosBancos.Obter(nome) with
+        {
+            ProtestoCnab = new Protesto { Tipo = TipoProtesto.ProtestarDiasCorridos, Dias = 10 },
+            ProtestoBnc = BoletoNetCore.TipoCodigoProtesto.ProtestarDiasCorridos,
+            DiasProtestoBnc = 10,
+        });
+
+    [Theory]
+    [InlineData(nameof(CasosBancos.Santander240))]
+    [InlineData(nameof(CasosBancos.Sicredi240))]
+    public void Protesto240_Cancelamento_IgualABoletoNetCore(string nome) =>
+        CompararProtesto240(CasosBancos.Obter(nome) with
+        {
+            ProtestoCnab = new Protesto { Tipo = TipoProtesto.CancelarInstrucao, Dias = 0 },
+            ProtestoBnc = BoletoNetCore.TipoCodigoProtesto.CancelamentoProtestoAutomatico,
+            DiasProtestoBnc = 0,
+        });
+
+    [Fact]
+    public void Protesto240_NegativacaoBb_IgualABoletoNetCore() =>
+        CompararProtesto240(CasosBancos.BancoDoBrasil240 with
+        {
+            ProtestoCnab = new Protesto { Tipo = TipoProtesto.NegativarDiasCorridos, Dias = 15 },
+            ProtestoBnc = BoletoNetCore.TipoCodigoProtesto.NegativacaoSemProtesto,
+            DiasProtestoBnc = 15,
+        });
+
+    // Sicredi 400: a BoletoNetCore grava '06' + dias em 157-160 para
+    // ProtestarDiasCorridos e '00' + '0' para NaoProtestar.
+    [Theory]
+    [InlineData(TipoProtesto.ProtestarDiasCorridos, 10)]
+    [InlineData(TipoProtesto.Nenhum, 0)]
+    public void Protesto400_Sicredi_IgualABoletoNetCore(TipoProtesto tipo, int diasBnc)
+    {
+        var caso = CasosBancos.Sicredi400 with
+        {
+            ProtestoCnab = new Protesto { Tipo = tipo, Dias = 10 },
+            ProtestoBnc = tipo == TipoProtesto.Nenhum
+                ? BoletoNetCore.TipoCodigoProtesto.NaoProtestar
+                : BoletoNetCore.TipoCodigoProtesto.ProtestarDiasCorridos,
+            DiasProtestoBnc = diasBnc,
+        };
+        var nosso = Comparador.Registro(Geracao.GerarCnab(caso), "1", false)!;
+        var deles = Comparador.Registro(Geracao.GerarBoletoNetCore(caso), "1", false)!;
+        Assert.Equal(deles.Substring(156, 4), nosso.Substring(156, 4));
+    }
+
     // As duas provas abaixo reintroduzem, na saída desta biblioteca, os
     // defeitos dos itens 1 e 3 do plano e confirmam que o comparador os acusa.
 
@@ -163,6 +232,13 @@ public class VerificacaoCruzadaTests
             .Concat(new[] { 1, 237, 341, 748 }.SelectMany(b => Comparador.Campos400(b)).Select(c => c.Nome))
             .ToHashSet(StringComparer.Ordinal);
         Assert.All(Comparador.Excecoes, e => Assert.Contains(e.Campo, nomes));
+    }
+
+    private static void CompararProtesto240(Caso caso)
+    {
+        var nosso = Comparador.Registro(Geracao.GerarCnab(caso), "P", true)!;
+        var deles = Comparador.Registro(Geracao.GerarBoletoNetCore(caso), "P", true)!;
+        Assert.Equal(deles.Substring(220, 3), nosso.Substring(220, 3));
     }
 
     private static void Comparar(string nome) => Comparar(CasosBancos.Obter(nome));

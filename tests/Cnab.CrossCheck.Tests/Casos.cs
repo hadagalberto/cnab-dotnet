@@ -69,6 +69,13 @@ public sealed record Caso
     /// </summary>
     public decimal ValorJurosDiaBnc { get; init; } = 0.50m;
 
+    // --- Protesto (padrão: nenhum nesta biblioteca; NaoProtestar na BoletoNetCore) ---
+    public Protesto? ProtestoCnab { get; init; }
+
+    public Bnc.TipoCodigoProtesto ProtestoBnc { get; init; } = Bnc.TipoCodigoProtesto.NaoProtestar;
+
+    public int DiasProtestoBnc { get; init; }
+
     public override string ToString() => $"{Banco:000}/{(Cnab240 ? 240 : 400)}";
 }
 
@@ -115,6 +122,7 @@ public static class Geracao
                 ? null
                 : new Juros { Tipo = caso.TipoJurosCnab, Valor = caso.ValorJurosCnab, DataInicio = InicioEncargos },
             Multa = new Multa { Tipo = TipoMulta.Percentual, Valor = 2.00m, DataInicio = InicioEncargos },
+            Protesto = caso.ProtestoCnab,
             Pagador = new Pagador
             {
                 Nome = "PAGADOR TESTE LTDA",
@@ -236,6 +244,8 @@ public static class Geracao
             PercentualMulta = 2.00m,
             DataMulta = InicioEncargos.ToDateTime(TimeOnly.MinValue),
             TipoCodigoMulta = Bnc.Enums.TipoCodigoMulta.Percentual,
+            CodigoProtesto = caso.ProtestoBnc,
+            DiasProtesto = caso.DiasProtestoBnc,
         };
         boleto.ValidarDados();
 
