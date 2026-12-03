@@ -75,8 +75,22 @@ public class VerificacaoCruzadaTests
         nameof(CasosBancos.Itau240),
     ];
 
+    // Sem juros, Sicredi e Sicoob também entram: a BoletoNetCore grava '3'
+    // no Sicredi (o portal do Sicredi lista "3 - Isento" no domínio, mas o
+    // exemplo da mesma página diz "0-Isento") e '0' no Sicoob, como aqui.
+    public static TheoryData<string> CasosSemJuros240 =>
+    [
+        nameof(CasosBancos.BancoDoBrasil240),
+        nameof(CasosBancos.Santander240),
+        nameof(CasosBancos.Caixa240),
+        nameof(CasosBancos.Bradesco240),
+        nameof(CasosBancos.Itau240),
+        nameof(CasosBancos.Sicredi240),
+        nameof(CasosBancos.Sicoob240),
+    ];
+
     [Theory]
-    [MemberData(nameof(CasosJuros240))]
+    [MemberData(nameof(CasosSemJuros240))]
     public void Remessa240_SemJuros_IgualABoletoNetCore(string nome) =>
         Comparar(CasosBancos.Obter(nome) with { SemJuros = true });
 

@@ -11,12 +11,20 @@ using Cnab.Modelo;
 /// </summary>
 /// <remarks>
 /// Convenção: percentuais incidem sobre o valor do título; o percentual
-/// mensal é dividido por 30 (mês comercial). Nenhum manual FEBRABAN fixa esse
-/// divisor (a C018/C020 do CNAB 240 V10.9 só dizem "taxa mensal"); 30 é a
-/// convenção já usada pelos bancos que publicam "taxa mensal ... calculado por
-/// dia de atraso" (Santander H7815, nota 21) e pela conversão do CNAB 400
+/// mensal é dividido por 30 (mês comercial). Nenhum manual lido fixa esse
+/// divisor: a C018/C020 do CNAB 240 V10.9 só dizem "taxa mensal", e o
+/// Santander (H7815, nota 21) diz apenas que a taxa mensal "será calculado por
+/// dia de atraso". 30 é a convenção já adotada na conversão do CNAB 400
 /// (item 2 do plano 2026-12). Arredondamento comercial (afastado de zero) em
 /// 2 casas.
+/// <para>
+/// Limite: abaixo de R$ 0,005 por dia o valor arredonda para zero e é
+/// rejeitado. Com taxa mensal p%, isso ocorre para títulos abaixo de
+/// 15 / p reais (1% a.m.: menos de R$ 15,00); com taxa diária p%, abaixo de
+/// 0,5 / p reais. Perto do limite o arredondamento pesa: R$ 50,00 a 1% a.m.
+/// dá R$ 0,0167 → R$ 0,02 por dia, ou 1,2% a.m. Só os campos que não têm
+/// código de taxa mensal passam por aqui com taxa mensal.
+/// </para>
 /// </remarks>
 internal static class ConversaoJuros
 {

@@ -864,14 +864,17 @@ public static class GeradorRemessa240
     /// <item>Valor por dia: '1' com o valor.</item>
     /// <item>Percentual diário: '1' com o valor por dia em reais
     /// (<see cref="ConversaoJuros.ValorDiarioEmReais"/>). Converter a taxa
-    /// diária em mensal (× 30) não é regra do manual FEBRABAN e perderia
-    /// precisão no campo de 2 decimais; o valor por dia é exato ao centavo.</item>
-    /// <item>Percentual mensal: '2' com o percentual, exceto Santander e Itaú.
-    /// Santander (H7815 V6): a tabela diz 2 decimais em 127-141, mas a nota 18
-    /// diz 5 decimais para "taxa de juros"; para não depender de qual vale, a
-    /// taxa vai como valor por dia ('1', nota 21). Itaú (jan/2017, p. 9):
-    /// 118 é complemento '0' e 127-141 é "valor de mora por dia de atraso",
-    /// então todo percentual vira reais por dia.</item>
+    /// diária em mensal (× 30) para usar o '2' não é regra do manual FEBRABAN
+    /// (a C018/C020 não citam divisor) e o campo da taxa tem só 2 decimais
+    /// (0,0333% × 30 = 0,999% não cabe). O valor por dia declara ao banco
+    /// exatamente o que será cobrado; o custo é o arredondamento ao centavo
+    /// (títulos pequenos: ver <see cref="ConversaoJuros"/>).</item>
+    /// <item>Percentual mensal: '2' com o percentual, exceto Itaú (jan/2017,
+    /// p. 9: 118 é complemento '0' e 127-141 é "valor de mora por dia de
+    /// atraso"), onde todo percentual vira reais por dia. Santander usa o '2':
+    /// a tabela do H7815 V6 (p. 8) diz "2 Decimais" em 127-141 e marca
+    /// "5 Decimais" só onde vale (IOF, 166-180), embora a nota 18 fale em 5
+    /// decimais para "taxa de juros".</item>
     /// <item>Sem juros: '3' (isento; BB 27.3P, Santander nota 21, Sicredi
     /// 27.3P). Itaú grava '0' (complemento). Sicoob mantém '0': o leiaute do
     /// Sicoob não pôde ser conferido e a BoletoNetCore grava '0'.</item>
@@ -890,7 +893,7 @@ public static class GeradorRemessa240
         return juros.Tipo switch
         {
             TipoJuros.ValorDiario => (1, juros.Valor),
-            TipoJuros.PercentualMensal when banco is not (33 or 341) => (2, juros.Valor),
+            TipoJuros.PercentualMensal when banco != 341 => (2, juros.Valor),
             _ => (1, ConversaoJuros.ValorDiarioEmReais(titulo)),
         };
     }

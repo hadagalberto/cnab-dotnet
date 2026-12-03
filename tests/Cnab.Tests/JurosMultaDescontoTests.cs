@@ -25,9 +25,9 @@ using Xunit;
 /// a 29.3P e 14.3R: códigos de juros 1/2/3; "Caso não tenha multa, informar
 /// '0' (zero)".</item>
 /// <item>Santander H7815 V6 (fevereiro/2023), p. 8: 127-141 "Valor da
-/// mora/dia ou Taxa mensal", "2 Decimais"; nota 18 manda usar 5 decimais
-/// para "taxa de juros". Nota 21: 1 valor por dia, 2 taxa mensal,
-/// 3 isento.</item>
+/// mora/dia ou Taxa mensal", "2 Decimais" (a tabela marca "5 Decimais" só no
+/// IOF; a nota 18 fala em 5 decimais para "taxa de juros"). Nota 21: 1 valor
+/// por dia, 2 taxa mensal, 3 isento.</item>
 /// <item>Itaú, "Cobrança FEBRABAN 240" (janeiro/2017), p. 9: 118 = zeros
 /// (complemento), 127-141 "valor de mora por dia de atraso" 9(13)V9(2),
 /// 142 = zeros (complemento); nota 31 (p. 32): código da multa 0/1/2.</item>
@@ -71,8 +71,12 @@ public class JurosMultaDescontoTests
 
     // Taxa mensal: código 2 com o percentual (C018 '2', C020 "porcentagem
     // sobre o valor do título"). 2,00% em 13,2 = 000000000000200.
+    // Santander incluído: a tabela do H7815 V6 (p. 8) diz "2 Decimais" em
+    // 127-141 e marca "5 Decimais" só no IOF (166-180); a nota 18 fala em 5
+    // decimais para "taxa de juros", mas a linha da tabela é específica.
     [Theory]
     [InlineData(1)]
+    [InlineData(33)]
     [InlineData(104)]
     [InlineData(208)]
     [InlineData(237)]
@@ -101,20 +105,6 @@ public class JurosMultaDescontoTests
 
         Assert.Equal("1", Pos(p, 118, 118));
         Assert.Equal("000000000000050", Pos(p, 127, 141));
-    }
-
-    // Santander: a tabela do segmento P diz "2 Decimais" em 127-141, mas a
-    // nota 18 diz que "taxa de juros" usa 5 decimais. Para não depender de
-    // qual das duas vale, a taxa mensal vai como valor por dia (código 1,
-    // nota 21), que é moeda com 2 decimais nas duas leituras:
-    // 2% a.m. → R$ 1,00/dia.
-    [Fact]
-    public void Santander240P_PercentualMensal_GravadoComoValorPorDia()
-    {
-        var p = SegmentoP(33, NovoJuros(TipoJuros.PercentualMensal, "2"));
-
-        Assert.Equal("1", Pos(p, 118, 118));
-        Assert.Equal("000000000000100", Pos(p, 127, 141));
     }
 
     // Sem juros: C018 '3' = Isento (FEBRABAN; BB 27.3P; Santander nota 21;
@@ -201,6 +191,25 @@ public class JurosMultaDescontoTests
 
         var erro = Assert.Throws<ArgumentException>(() => GeradorRemessa240.GerarLinhas(remessa));
         Assert.Contains("0,00", erro.Message, StringComparison.Ordinal);
+    }
+
+    // Títulos pequenos onde a taxa mensal precisa virar reais por dia (Itaú
+    // 240). 1% a.m.: R$ 50,00 × 1 / 100 / 30 = 0,01667 → R$ 0,02 (1,2% a.m.
+    // efetivo, custo do centavo); R$ 14,99 × 1 / 100 / 30 = 0,004997 → R$ 0,00,
+    // rejeitado. No BB, que tem o código 2, os mesmos títulos saem com a taxa.
+    [Fact]
+    public void TaxaMensal_TituloPequeno_ArredondaOuRejeitaSoOndeConverte()
+    {
+        var cinquenta = ComValor(Remessa240(341, NovoJuros(TipoJuros.PercentualMensal, "1")), 50.00m);
+        Assert.Equal("000000000000002", Pos(Linha(cinquenta, 'P'), 127, 141));
+
+        var pequeno = ComValor(Remessa240(341, NovoJuros(TipoJuros.PercentualMensal, "1")), 14.99m);
+        var erro = Assert.Throws<ArgumentException>(() => GeradorRemessa240.GerarLinhas(pequeno));
+        Assert.Contains("0,00", erro.Message, StringComparison.Ordinal);
+
+        var bb = Linha(ComValor(Remessa240(1, NovoJuros(TipoJuros.PercentualMensal, "1")), 14.99m), 'P');
+        Assert.Equal("2", Pos(bb, 118, 118));
+        Assert.Equal("000000000000100", Pos(bb, 127, 141));
     }
 
     // ------------------------------------------------------------------
@@ -325,6 +334,9 @@ public class JurosMultaDescontoTests
     {
         LotesCobranca = [remessa.LotesCobranca[0] with { Titulos = [titulo] }],
     };
+
+    private static Remessa240 ComValor(Remessa240 remessa, decimal valor) =>
+        ComTitulo(remessa, remessa.LotesCobranca[0].Titulos[0] with { Valor = valor });
 
     private static Remessa400 Remessa400(int banco, Juros? juros)
     {

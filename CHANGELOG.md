@@ -56,11 +56,12 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
   percentual ao dia saíam com o código 2 (taxa mensal) da C018 e agora saem
   com o código 1 e o valor em reais por dia; no Itaú 240 todo percentual era
   gravado como reais e agora vira reais por dia, e a posição 142 é '0';
-  Santander 240 grava a taxa mensal como valor por dia; título sem juros
-  usa o código 3 (isento); segmento R sem multa grava '0'. No CNAB 400, o
-  Sicredi grava todo juro como valor por dia (tipo "A") e o Bradesco rejeita
-  multa em valor fixo, que saía como 0%. Juros que arredondam para R$ 0,00
-  por dia são rejeitados.
+  título sem juros usa o código 3 (isento); segmento R sem multa grava '0'.
+  No CNAB 400, o Sicredi grava todo juro como valor por dia (tipo "A") e o
+  Bradesco rejeita multa em valor fixo, que saía como 0%. Juros que
+  arredondam para R$ 0,00 por dia são rejeitados: onde a taxa mensal p% vira
+  reais por dia (Itaú 240; Itaú, Bradesco, BB e Sicredi 400), títulos abaixo
+  de 15 / p reais (R$ 15,00 a 1% a.m.).
 
 Detalhes, pendências e testes por item: `docs/IMPROVEMENTS-2026-12.md`.
 

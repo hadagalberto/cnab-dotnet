@@ -223,7 +223,9 @@ public static class Geracao
             EspecieDocumento = Bnc.TipoEspecieDocumento.DMI,
             Aceite = "N",
             ValorJurosDia = caso.SemJuros ? 0m : caso.ValorJurosDiaBnc,
-            DataJuros = InicioEncargos.ToDateTime(TimeOnly.MinValue),
+            // Sem juros, data mínima: a BoletoNetCore grava zeros em 119-126,
+            // como esta biblioteca (Sicredi 28.3P aceita "preenchida com zeros").
+            DataJuros = caso.SemJuros ? DateTime.MinValue : InicioEncargos.ToDateTime(TimeOnly.MinValue),
             TipoJuros = Bnc.TipoJuros.Simples,
             PercentualMulta = 2.00m,
             DataMulta = InicioEncargos.ToDateTime(TimeOnly.MinValue),
