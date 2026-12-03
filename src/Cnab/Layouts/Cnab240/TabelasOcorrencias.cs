@@ -71,6 +71,29 @@ public static class TabelasOcorrencias
             : throw new ArgumentException($"Código de ocorrência de pagamento '{codigo}' não catalogado.", nameof(codigo));
 
     /// <summary>
+    /// Busca uma ocorrência de pagamentos (posições 231-240 dos segmentos
+    /// A/B/J/O/Z) considerando a tabela própria do banco quando ela existe (o
+    /// Inter publica uma G059 própria) e a G059 FEBRABAN depois. Nunca usa a
+    /// tabela C044 de cobrança: "02" em pagamentos é "crédito ou débito
+    /// cancelado", não "entrada confirmada".
+    /// </summary>
+    /// <param name="banco">Banco emissor do retorno.</param>
+    /// <param name="codigo">Código alfanumérico lido do arquivo.</param>
+    /// <returns>Ocorrência correspondente.</returns>
+    /// <exception cref="ArgumentException">Código não catalogado.</exception>
+    public static OcorrenciaRetorno ObterPagamento(Banco banco, string codigo)
+    {
+        ArgumentNullException.ThrowIfNull(banco);
+        var chave = Normalizar(codigo);
+        if (banco.Codigo == Bancos.Inter.Codigo && Inter.TryGetValue(chave, out var doInter))
+        {
+            return doInter;
+        }
+
+        return ObterPagamento(chave);
+    }
+
+    /// <summary>
     /// Busca a descrição do motivo de rejeição (FEBRABAN C047, posições 214-223
     /// do segmento T ou 200-207 do segmento R).
     /// </summary>
@@ -199,6 +222,9 @@ public static class TabelasOcorrencias
             itens.ToDictionary(static o => o.Codigo, static o => o, StringComparer.Ordinal));
     }
 
+    // G059 completo (FEBRABAN V10.9, "Código das Ocorrências para Retorno/Remessa"),
+    // descrições como no manual. Família: "00"/"03" liquidação, "02" cancelamento,
+    // confirmações (BD-BF, BN-BS) e avisos ZA-ZD/ZF-ZH informativos; o resto rejeição.
     private static ReadOnlyDictionary<string, OcorrenciaRetorno> CriarPagamento()
     {
         var itens = new[]
@@ -207,6 +233,152 @@ public static class TabelasOcorrencias
             new OcorrenciaRetorno("01", "Insuficiência de fundos — débito não efetuado", FamiliaOcorrencia.Rejeicao),
             new OcorrenciaRetorno("02", "Crédito ou débito cancelado pelo pagador/credor", FamiliaOcorrencia.Cancelamento),
             new OcorrenciaRetorno("03", "Débito autorizado pela agência — efetuado", FamiliaOcorrencia.Liquidacao),
+            new OcorrenciaRetorno("AA", "Controle Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AB", "Tipo de Operação Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AC", "Tipo de Serviço Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AD", "Forma de Lançamento Inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AE", "Tipo/Número de Inscrição Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AF", "Código de Convênio Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AG", "Agência/Conta Corrente/DV Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AH", "Nº Seqüencial do Registro no Lote Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AI", "Código de Segmento de Detalhe Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AJ", "Tipo de Movimento Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AK", "Código da Câmara de Compensação do Banco Favorecido/Depositário Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AL", "Código do Banco Favorecido, Instituição de Pagamento ou Depositário Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AM", "Agência Mantenedora da Conta Corrente do Favorecido Inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AN", "Conta Corrente/DV/Conta de Pagamento do Favorecido Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AO", "Nome do Favorecido Não Informado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AP", "Data Lançamento Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AQ", "Tipo/Quantidade da Moeda Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AR", "Valor do Lançamento Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AS", "Aviso ao Favorecido - Identificação Inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AT", "Tipo/Número de Inscrição do Favorecido Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AU", "Logradouro do Favorecido Não Informado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AV", "Nº do Local do Favorecido Não Informado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AW", "Cidade do Favorecido Não Informada", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AX", "CEP/Complemento do Favorecido Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AY", "Sigla do Estado do Favorecido Inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("AZ", "Código/Nome do Banco Depositário Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BA", "Código/Nome da Agência Depositária Não Informado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BB", "Seu Número Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BC", "Nosso Número Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BD", "Inclusão Efetuada com Sucesso", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("BE", "Alteração Efetuada com Sucesso", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("BF", "Exclusão Efetuada com Sucesso", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("BG", "Agência/Conta Impedida Legalmente/Bloqueada", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BH", "Empresa não pagou salário", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BI", "Falecimento do mutuário", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BJ", "Empresa não enviou remessa do mutuário", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BK", "Empresa não enviou remessa no vencimento", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BL", "Valor da parcela inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BM", "Identificação do contrato inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("BN", "Operação de Consignação Incluída com Sucesso", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("BO", "Operação de Consignação Alterada com Sucesso", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("BP", "Operação de Consignação Excluída com Sucesso", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("BQ", "Operação de Consignação Liquidada com Sucesso", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("BR", "Reativação Efetuada com Sucesso", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("BS", "Suspensão Efetuada com Sucesso", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("CA", "Código de Barras - Código do Banco Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CB", "Código de Barras - Código da Moeda Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CC", "Código de Barras - Dígito Verificador Geral Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CD", "Código de Barras - Valor do Título Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CE", "Código de Barras - Campo Livre Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CF", "Valor do Documento Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CG", "Valor do Abatimento Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CH", "Valor do Desconto Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CI", "Valor de Mora Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CJ", "Valor da Multa Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CK", "Valor do IR Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CL", "Valor do ISS Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CM", "Valor do IOF Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CN", "Valor de Outras Deduções Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CO", "Valor de Outros Acréscimos Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("CP", "Valor do INSS Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HA", "Lote Não Aceito", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HB", "Inscrição da Empresa Inválida para o Contrato", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HC", "Convênio com a Empresa Inexistente/Inválido para o Contrato", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HD", "Agência/Conta Corrente da Empresa Inexistente/Inválido para o Contrato", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HE", "Tipo de Serviço Inválido para o Contrato", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HF", "Conta Corrente da Empresa com Saldo Insuficiente", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HG", "Lote de Serviço Fora de Seqüência", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HH", "Lote de Serviço Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HI", "Arquivo não aceito", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HJ", "Tipo de Registro Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HK", "Código Remessa / Retorno Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HL", "Versão de layout inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HM", "Mutuário não identificado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HN", "Tipo do beneficio não permite empréstimo", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HO", "Beneficio cessado/suspenso", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HP", "Beneficio possui representante legal", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HQ", "Beneficio é do tipo PA (Pensão alimentícia)", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HR", "Quantidade de contratos permitida excedida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HS", "Beneficio não pertence ao Banco informado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HT", "Início do desconto informado já ultrapassado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HU", "Número da parcela inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HV", "Quantidade de parcela inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HW", "Margem consignável excedida para o mutuário dentro do prazo do contrato", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HX", "Empréstimo já cadastrado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HY", "Empréstimo inexistente", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("HZ", "Empréstimo já encerrado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("H1", "Arquivo sem trailer", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("H2", "Mutuário sem crédito na competência", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("H3", "Não descontado – outros motivos", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("H4", "Retorno de Crédito não pago", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("H5", "Cancelamento de empréstimo retroativo", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("H6", "Outros Motivos de Glosa", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("H7", "Margem consignável excedida para o mutuário acima do prazo do contrato", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("H8", "Mutuário desligado do empregador", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("H9", "Mutuário afastado por licença", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IA", "Primeiro nome do mutuário diferente do primeiro nome do movimento do censo ou diferente da base de Titular do Benefício", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IB", "Benefício suspenso/cessado pela APS ou Sisobi", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IC", "Benefício suspenso por dependência de cálculo", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("ID", "Benefício suspenso/cessado pela inspetoria/auditoria", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IE", "Benefício bloqueado para empréstimo pelo beneficiário", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IF", "Benefício bloqueado para empréstimo por TBM", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IG", "Benefício está em fase de concessão de PA ou desdobramento", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IH", "Benefício cessado por óbito", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("II", "Benefício cessado por fraude", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IJ", "Benefício cessado por concessão de outro benefício", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IK", "Benefício cessado: estatutário transferido para órgão de origem", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IL", "Empréstimo suspenso pela APS", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IM", "Empréstimo cancelado pelo banco", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IN", "Crédito transformado em PAB", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IO", "Término da consignação foi alterado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IP", "Fim do empréstimo ocorreu durante período de suspensão ou concessão", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IQ", "Empréstimo suspenso pelo banco", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("IR", "Não averbação de contrato – quantidade de parcelas/competências informadas ultrapassou a data limite da extinção de cota do dependente titular de benefícios", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("TA", "Lote Não Aceito - Totais do Lote com Diferença", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("YA", "Título Não Encontrado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("YB", "Identificador Registro Opcional Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("YC", "Código Padrão Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("YD", "Código de Ocorrência Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("YE", "Complemento de Ocorrência Inválido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("YF", "Alegação já Informada", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("ZA", "Agência / Conta do Favorecido Substituída", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("ZB", "Divergência entre o primeiro e último nome do beneficiário versus primeiro e último nome na Receita Federal", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("ZC", "Confirmação de Antecipação de Valor", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("ZD", "Antecipação parcial de valor", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("ZE", "Título bloqueado na base", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("ZF", "Sistema em contingência – título valor maior que referência", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("ZG", "Sistema em contingência – título vencido", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("ZH", "Sistema em contingência – título indexado", FamiliaOcorrencia.Informativo),
+            new OcorrenciaRetorno("ZI", "Beneficiário divergente", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("ZJ", "Limite de pagamentos parciais excedido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("ZK", "Boleto já liquidado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PA", "Pix não efetivado", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PB", "Transação interrompida devido a erro no PSP do Recebedor", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PC", "Número da conta transacional encerrada no PSP do Recebedor", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PD", "Tipo incorreto para a conta transacional especificada", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PE", "Tipo de transação não é suportado/autorizado na conta transacional especificada", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PF", "CPF/CNPJ do usuário recebedor não é consistente com o titular da conta transacional especificada", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PG", "CPF/CNPJ do usuário recebedor incorreto", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PH", "Ordem rejeitada pelo PSP do Recebedor", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PI", "ISPB do PSP do Pagador inválido ou inexistente", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PJ", "Chave não cadastrada no DICT", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PK", "QR Code inválido/vencido", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PL", "Forma de iniciação inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PM", "Chave de pagamento inválida", FamiliaOcorrencia.Rejeicao),
+            new OcorrenciaRetorno("PN", "Chave de pagamento não informada", FamiliaOcorrencia.Rejeicao),
         };
         return new ReadOnlyDictionary<string, OcorrenciaRetorno>(
             itens.ToDictionary(static o => o.Codigo, static o => o, StringComparer.Ordinal));

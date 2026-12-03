@@ -80,6 +80,23 @@ public static class ComandoParse
         }
     }
 
+    private static object? ProjetoPagamento(PagamentoRetorno240? pagamento) => pagamento is null
+        ? null
+        : new
+        {
+            tipo = pagamento.Tipo.ToString(),
+            seuNumero = pagamento.SeuNumero,
+            nossoNumero = pagamento.NossoNumero,
+            favorecido = pagamento.Favorecido,
+            valorPrevisto = pagamento.ValorPrevisto,
+            valorReal = pagamento.ValorReal,
+            dataPrevista = pagamento.DataPrevista,
+            dataEfetivacao = pagamento.DataEfetivacao,
+            efetivado = pagamento.Efetivado,
+            autenticacao = pagamento.Autenticacao,
+            ocorrencias = pagamento.Ocorrencias.Select(Ocorrencia).ToArray(),
+        };
+
     private static object Projeto240(Retorno240 retorno)
     {
         var itens = new List<object>();
@@ -100,6 +117,7 @@ public static class ComandoParse
                     ocorrencia = Ocorrencia(item.Ocorrencia),
                     motivos = item.Motivos.Select(Ocorrencia).ToArray(),
                     ocorrenciasPagamento = item.OcorrenciasPagamento.Select(o => o.Codigo).ToArray(),
+                    pagamento = ProjetoPagamento(item.Pagamento),
                     valores = new
                     {
                         valorTitulo = titulo?.Valor,

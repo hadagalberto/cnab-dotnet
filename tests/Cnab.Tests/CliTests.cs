@@ -124,6 +124,31 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public void Parse_RetornoPagamento240Json_ExpoePagamentoTipado()
+    {
+        // Plano de melhorias 2026-12, item 8. Linhas FEBRABAN V10.9 escritas
+        // à mão em Cnab240RetornoPagamentoTests (segmentos A e Z).
+        var caminho = Gravar(
+            "pagamento240.ret",
+            Cnab.Arquivo.EscritorDeArquivo.Montar(Cnab240RetornoPagamentoTests.RetornoComAEZ()));
+
+        var resultado = Cli.Executar(["parse", caminho, "--json"]);
+
+        Assert.Equal(0, resultado.CodigoSaida);
+        using var json = JsonDocument.Parse(resultado.Texto);
+        var pagamento = json.RootElement.GetProperty("itens")[0].GetProperty("pagamento");
+        Assert.Equal("Credito", pagamento.GetProperty("tipo").GetString());
+        Assert.Equal("NF-2026-0042", pagamento.GetProperty("seuNumero").GetString());
+        Assert.Equal(1234.56m, pagamento.GetProperty("valorPrevisto").GetDecimal());
+        Assert.Equal(1234.00m, pagamento.GetProperty("valorReal").GetDecimal());
+        Assert.Equal("2026-12-16", pagamento.GetProperty("dataEfetivacao").GetString());
+        Assert.True(pagamento.GetProperty("efetivado").GetBoolean());
+        Assert.Equal("PROT2026121600000000042", pagamento.GetProperty("autenticacao").GetString());
+        Assert.Equal("00", pagamento.GetProperty("ocorrencias")[0].GetProperty("codigo").GetString());
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("itens")[1].GetProperty("pagamento").ValueKind);
+    }
+
+    [Fact]
     public void Parse_Retorno240SinteticoJson_ContemDoisItens()
     {
         var caminho = Gravar("retorno240.ret", RetornoFixtures.Cnab240(748, 2, 999.99m));

@@ -54,6 +54,13 @@ public sealed record ItemRetorno240
     /// A/B/J/O). No Inter, esta é a tabela G059 própria do banco.
     /// </summary>
     public IReadOnlyList<OcorrenciaRetorno> OcorrenciasPagamento { get; init; } = [];
+
+    /// <summary>
+    /// Pagamento tipado (segmentos A, J ou O de um lote de pagamentos), com a
+    /// autenticação do segmento Z que vier depois dele. O segmento Z continua
+    /// como item próprio, para preservar a ordem das linhas.
+    /// </summary>
+    public PagamentoRetorno240? Pagamento { get; init; }
 }
 
 /// <summary>Lote de retorno com seus itens e trailers.</summary>
@@ -458,13 +465,130 @@ public static class LeitorRetorno240
             return;
         }
 
+        var ocorrencias = InterpretarOcorrenciasPagamento(linha, banco, lote.HeaderPagamento is not null);
+        PagamentoRetorno240? pagamento = null;
+        if (lote.HeaderPagamento is not null)
+        {
+            if (segmento == "Z")
+            {
+                AnexarAutenticacao(lote, RegistroCnab<SegmentoZ240>.Ler(linha, numeroLinha));
+            }
+            else
+            {
+                pagamento = LerPagamento(segmento, linha, numeroLinha, ocorrencias);
+            }
+        }
+
         lote.Itens.Add(new ItemRetorno240(linha)
         {
-            OcorrenciasPagamento = InterpretarOcorrenciasPagamento(linha, banco),
+            OcorrenciasPagamento = ocorrencias,
+            Pagamento = pagamento,
         });
     }
 
-    private static IReadOnlyList<OcorrenciaRetorno> InterpretarOcorrenciasPagamento(string linha, Banco banco)
+    private static PagamentoRetorno240? LerPagamento(
+        string segmento, string linha, int numeroLinha, IReadOnlyList<OcorrenciaRetorno> ocorrencias)
+    {
+        // G059: "00" = crédito ou débito efetivado ("indica que o pagamento
+        // foi confirmado").
+        var efetivado = ocorrencias.Any(static o => o.Codigo == "00");
+        switch (segmento)
+        {
+            case "A":
+                {
+                    var a = RegistroCnab<SegmentoARetorno240>.Ler(linha, numeroLinha);
+                    return new PagamentoRetorno240
+                    {
+                        Tipo = TipoPagamentoRetorno240.Credito,
+                        SeuNumero = a.SeuNumero,
+                        NossoNumero = a.NossoNumero,
+                        Favorecido = a.NomeFavorecido,
+                        ValorPrevisto = a.ValorPagamento,
+                        ValorReal = a.ValorRealEfetivacao,
+                        DataPrevista = a.DataPagamento,
+                        DataEfetivacao = a.DataRealEfetivacao,
+                        Efetivado = efetivado,
+                        Ocorrencias = ocorrencias,
+                        SegmentoA = a,
+                    };
+                }
+
+            // O J-52 (registro opcional do J) traz "52" em 18-19 (G067), onde o
+            // J traz o código de barras; não descreve um pagamento.
+            case "J" when linha.Substring(17, 2) != Codigos240.IdentificadorJ52.ToString(CultureInfo.InvariantCulture):
+                {
+                    var j = RegistroCnab<SegmentoJRetorno240>.Ler(linha, numeroLinha);
+                    return new PagamentoRetorno240
+                    {
+                        Tipo = TipoPagamentoRetorno240.Titulo,
+                        SeuNumero = j.SeuNumero,
+                        NossoNumero = j.NossoNumero,
+                        Favorecido = j.NomeBeneficiario,
+                        ValorPrevisto = j.ValorPagamento,
+                        ValorReal = efetivado ? j.ValorPagamento : null,
+                        DataPrevista = j.DataPagamento,
+                        DataEfetivacao = efetivado ? j.DataPagamento : null,
+                        Efetivado = efetivado,
+                        Ocorrencias = ocorrencias,
+                        SegmentoJ = j,
+                    };
+                }
+
+            case "O":
+                {
+                    var o = RegistroCnab<SegmentoORetorno240>.Ler(linha, numeroLinha);
+                    return new PagamentoRetorno240
+                    {
+                        Tipo = TipoPagamentoRetorno240.Tributo,
+                        SeuNumero = o.SeuNumero,
+                        NossoNumero = o.NossoNumero,
+                        Favorecido = o.NomeConcessionaria,
+                        ValorPrevisto = o.ValorPagamento,
+                        ValorReal = efetivado ? o.ValorPagamento : null,
+                        DataPrevista = o.DataPagamento,
+                        DataEfetivacao = efetivado ? o.DataPagamento : null,
+                        Efetivado = efetivado,
+                        Ocorrencias = ocorrencias,
+                        SegmentoO = o,
+                    };
+                }
+
+            default:
+                return null;
+        }
+    }
+
+    // O segmento Z é "único por pagamento" e vem depois dos segmentos do
+    // pagamento a que se refere (A/B, J/J-52 ou O).
+    private static void AnexarAutenticacao(LoteRetorno240 lote, SegmentoZ240 z)
+    {
+        for (var i = lote.Itens.Count - 1; i >= 0; i--)
+        {
+            var item = lote.Itens[i];
+            if (item.Pagamento is null)
+            {
+                continue;
+            }
+
+            if (item.Pagamento.SegmentoZ is null)
+            {
+                lote.Itens[i] = item with
+                {
+                    Pagamento = item.Pagamento with
+                    {
+                        Autenticacao = z.AutenticacaoBancaria,
+                        AutenticacaoLegislacao = z.AutenticacaoLegislacao,
+                        SegmentoZ = z,
+                    },
+                };
+            }
+
+            return;
+        }
+    }
+
+    private static IReadOnlyList<OcorrenciaRetorno> InterpretarOcorrenciasPagamento(
+        string linha, Banco banco, bool lotePagamento)
     {
         if (linha.Length < 240)
         {
@@ -475,26 +599,22 @@ public static class LeitorRetorno240
         var ocorrencias = new List<OcorrenciaRetorno>();
         for (var i = 0; i + 1 < codigos.Length; i += 2)
         {
+            // G059: "00" = crédito ou débito efetivado, o código que confirma o
+            // pagamento. Só vale na primeira posição de um lote de pagamentos;
+            // "00" depois de outro código é preenchimento das posições não usadas.
             var codigo = codigos.Substring(i, 2).Trim();
-            if (codigo.Length == 0 || codigo == "00" || !codigo.All(char.IsLetterOrDigit))
+            if (codigo.Length == 0 || (codigo == "00" && (i > 0 || !lotePagamento)) || !codigo.All(char.IsLetterOrDigit))
             {
                 continue;
             }
 
             try
             {
-                ocorrencias.Add(TabelasOcorrencias.Obter(banco, codigo));
+                ocorrencias.Add(TabelasOcorrencias.ObterPagamento(banco, codigo));
             }
             catch (ArgumentException)
             {
-                try
-                {
-                    ocorrencias.Add(TabelasOcorrencias.ObterPagamento(codigo));
-                }
-                catch (ArgumentException)
-                {
-                    // Código não publicado nas fontes consultadas: não inventar.
-                }
+                // Código não publicado nas fontes consultadas: não inventar.
             }
         }
 
