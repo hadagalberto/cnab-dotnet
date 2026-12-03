@@ -60,10 +60,35 @@ não dependa de reverter código.
   PDF na URL citada é a V2.2 de 26/08/2024. Particularidades BB CNAB 240
   citadas como junho/2026 em `docs/layouts.md`; a capa diz novembro/2026.
 
+## Revisão de juros, multa e desconto (2026-12-03)
+
+| Defeito | Correção | Testes |
+| --- | --- | --- |
+| CNAB 240 P: `PercentualDiario` gravado com o código 2 (taxa mensal) da C018, que não tem código de taxa diária: 0,1% a.d. virava 0,1% a.m. | Código 1 com o valor em reais por dia (título × %); Santander também para a taxa mensal (conflito tabela × nota 18 do H7815) | `JurosMultaDescontoTests.Segmento240P_PercentualDiario_GravadoComoValorPorDia`, `Santander240P_PercentualMensal_GravadoComoValorPorDia`; cruzado: `Remessa240_PercentualDiario_IgualABoletoNetCoreComValorPorDia` |
+| Itaú 240 P: percentual gravado cru em 127-141, que é "valor de mora por dia" (2% a.m. virava R$ 2,00/dia); 142 recebia o código do desconto, mas é complemento '0' | Reais por dia; 142 = '0' | `Itau240P_JurosSempreEmReaisPorDia`, `Itau240P_Desconto_Posicao142Zero`; cruzado: `Itau240_PercentualMensal_IgualABoletoNetCoreComValorPorDia` |
+| CNAB 240 P sem juros: código '0', fora do domínio C018 | '3' (isento), exceto Itaú ('0', complemento) e Sicoob ('0', não conferido) | `Segmento240P_SemJuros_CodigoIsento`, `Cnab240RemessaTests.GoldenBb_TituloSemJuros_CodigoIsento` (golden `bb_cobranca.rem` editado à mão no byte 118); cruzado: `Remessa240_SemJuros_IgualABoletoNetCore` |
+| CNAB 240 R sem multa (emitido por mensagens): código da multa em branco | '0' (BB 14.3R, Itaú nota 31) | `Segmento240R_SemMulta_CodigoZero` |
+| Sicredi 400: percentual gravado cru com "B" para taxa diária e mensal (uma das duas 30 vezes errada) | Todo juro como "A" em reais por dia | `Sicredi400_JurosSempreTipoValorEmReaisPorDia` |
+| Bradesco 400: multa em valor fixo saía "2" com 0,00% | Rejeitada com mensagem (o layout só tem percentual) | `Bradesco400_MultaEmValor_Rejeitada`, `Bradesco400_MultaPercentual_Gravada` |
+| Juros que arredondam para R$ 0,00/dia saíam como "sem juros" | Rejeitados (240 e 400) | `Segmento240P_JurosQueArredondaParaZero_Rejeitado`, `Remessa400_JurosQueArredondaParaZero_Rejeitado` |
+
+Fontes e regras por banco: `docs/layouts.md`, "Juros, multa e desconto". A
+prova de regressão foi feita revertendo só o gerador 240: 10 dos 11 casos
+cruzados novos falham (por exemplo `juros: código e data (P 118-126): Cnab
+"221122026" x BoletoNetCore "121122026"`).
+
 ## Pendências conhecidas (não corrigidas)
 
-- Segmento P do CNAB 240: `TipoJuros.PercentualDiario` é gravado com o código
-  2 (taxa mensal) da G072/C018, que não tem código de taxa diária.
+- Código de protesto do segmento P (27.3P/C026 FEBRABAN: '1' dias corridos,
+  '2' dias úteis, '3' não protestar, '8' negativação sem protesto, '9'
+  cancelamento de protesto automático): `TipoProtesto.Nenhum` sai '0' (fora
+  do domínio), `CancelarInstrucao` sai '2' (protestar em dias úteis) e
+  `NegativarDiasCorridos` sai '9' (cancelamento). Os manuais por banco
+  (Itaú nota 18, Santander nota 25) têm domínios próprios; não corrigido
+  nesta revisão, que tratou só juros, multa e desconto.
+- Santander H7815, nota 22: para os códigos de mora 1/2 a data de juros deve
+  ser a do vencimento; data posterior exige os códigos 5/6 (tolerância). A
+  biblioteca grava `Juros.DataInicio` com o código 1/2.
 - Posições Sicoob 38-57 do segmento P não conferidas no manual (exceção
   documentada na verificação cruzada).
 - Alguns campos numéricos opcionais são gravados em branco em vez de zeros.

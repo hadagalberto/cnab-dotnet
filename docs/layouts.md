@@ -503,3 +503,54 @@ das linhas e trailers).
 | 748 | `Cnab400RetornoTests.RetornoSicredi_ParseiaLiquidacaoPixMotivoEDataAnsi` |
 | 077 | `Cnab400RetornoTests.RetornoInter_ParseiaOcorrencia90ValorPago160EDataCredito173` |
 | 001 | não implementado (manual CBR643 não conferido) |
+
+## Juros, multa e desconto (2026-12-03)
+
+Revisão dos códigos e valores de encargos nas remessas. Testes:
+`JurosMultaDescontoTests` (valores esperados escritos à mão a partir dos
+manuais) e, no projeto `Cnab.CrossCheck.Tests`,
+`Remessa240_SemJuros_IgualABoletoNetCore`,
+`Remessa240_PercentualDiario_IgualABoletoNetCoreComValorPorDia` e
+`Itau240_PercentualMensal_IgualABoletoNetCoreComValorPorDia`.
+
+Fontes relidas nesta revisão (PDFs abertos em 2026-12-03):
+
+| Fonte | Trecho |
+| --- | --- |
+| FEBRABAN 240 V10.9 (F1) | p. 55: 27.3P código de juros 118 (C018), 28.3P data 119-126 (C019), 29.3P juros por dia/taxa 127-141 (C020), 30.3P código do desconto 142 (C021). p. 57: 14.3R código da multa 66 (G073). p. 150: C018 = '1' valor por dia, '2' taxa mensal, '3' isento. p. 181: G073 = '1' valor fixo, '2' percentual. Não há código de taxa diária nem regra de conversão diária/mensal. |
+| Particularidades BB 240 (B1, novembro/2026) | 27.3P a 29.3P: códigos 1, 2 e 3 ("o código '3' – isento, não é tratado automaticamente"); 30.3P: sem desconto, '0'; 14.3R: "Caso não tenha multa, informar '0' (zero)". |
+| Santander H7815 V6 (S1) | p. 8: 127-141 "Valor da mora/dia ou Taxa mensal", 2 decimais. Nota 18: "taxa de juros" com 5 decimais (conflito com a tabela). Nota 21: 1 valor por dia, 2 taxa mensal, 3 isento. Nota 23: desconto 0 = isento. p. 10: 066 código da multa 1/2. |
+| Itaú Cobrança FEBRABAN 240, jan/2017 (I1) | p. 9: 118 complemento '0'; 127-141 "valor de mora por dia de atraso"; 142 complemento '0'. p. 11 e nota 31: código da multa 0/1/2; 18 e 42 do R são complementos '0'. |
+| Sicredi CNAB 240 (S3, portal) | 27.3P: "1 - Valor monetário / 2 - Taxa Mensal / 3 - Isento"; 29.3P: valor em R$ ou "percentual do juro mensal"; 14.3R: 1 valor, 2 percentual. |
+
+Regras implementadas (`GeradorRemessa240.JurosSegmentoP`,
+`ConversaoJuros.ValorDiarioEmReais`):
+
+| Tipo de juros | CNAB 240 (FEBRABAN, BB, CAIXA, Bradesco, Sicredi, Sicoob, BTG) | Santander 240 | Itaú 240 |
+| --- | --- | --- | --- |
+| `ValorDiario` | '1' + valor | '1' + valor | '0' + valor |
+| `PercentualDiario` | '1' + valor do título × % (antes: '2' + o percentual, 30 vezes menos juros) | '1' + reais/dia | '0' + reais/dia (antes: o percentual como reais) |
+| `PercentualMensal` | '2' + o percentual | '1' + reais/dia (evita o conflito tabela × nota 18) | '0' + reais/dia (antes: o percentual como reais) |
+| sem juros | '3' (antes '0'); Sicoob mantém '0' | '3' | '0' |
+
+- Reais por dia: valor do título × percentual / 100, e ÷ 30 para taxa mensal
+  (mês comercial; nenhum manual FEBRABAN fixa o divisor), 2 casas,
+  arredondamento comercial. Juros que arredondam para R$ 0,00 por dia são
+  rejeitados, em vez de sair "sem juros".
+- Por que valor por dia e não taxa diária × 30 com o código 2: a FEBRABAN não
+  publica essa conversão, o campo da taxa tem 2 decimais (0,0333% ao dia × 30
+  = 0,999% não cabe) e a BoletoNetCore grava só valor por dia para BB,
+  Santander, CAIXA, Bradesco e Itaú. Para Sicredi e Sicoob 240 a BoletoNetCore
+  grava o percentual diário com o código 2, o mesmo defeito; por isso esses
+  bancos não entram na verificação cruzada de juros.
+- Segmento R sem multa (emitido por mensagens): código da multa '0', não
+  branco. Itaú 240: posição 142 do P = '0' mesmo com desconto.
+- CNAB 400: Sicredi grava todo juro como tipo "A" (reais por dia). O manual
+  CNAB 400 do Sicredi não pôde ser aberto (HTTP 403); o percentual era gravado
+  cru com "B" para taxa diária e mensal, e uma das duas estava 30 vezes
+  errada. Bradesco 400 rejeita multa em valor fixo (o layout só tem
+  percentual em 67-70; antes saía "2" com 0,00%).
+- Não conferidos no manual nesta revisão: CAIXA 240 (o PDF entra em laço de
+  redirecionamento), Bradesco 240/400 (HTTP 403), Sicoob cobrança 240 (só a
+  planilha do banco), Sicredi 400 (HTTP 403). Para esses, vale a FEBRABAN e a
+  concordância com a BoletoNetCore onde ela não tem o mesmo defeito.

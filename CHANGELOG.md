@@ -52,6 +52,16 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 - Citações: manual CNAB 400 do Inter é a V2.2 (26/08/2024), não "V9"; as
   Particularidades BB CNAB 240 citadas são de novembro/2026.
 
+- Juros, multa e desconto (revisão 2026-12-03): no CNAB 240, juros em
+  percentual ao dia saíam com o código 2 (taxa mensal) da C018 e agora saem
+  com o código 1 e o valor em reais por dia; no Itaú 240 todo percentual era
+  gravado como reais e agora vira reais por dia, e a posição 142 é '0';
+  Santander 240 grava a taxa mensal como valor por dia; título sem juros
+  usa o código 3 (isento); segmento R sem multa grava '0'. No CNAB 400, o
+  Sicredi grava todo juro como valor por dia (tipo "A") e o Bradesco rejeita
+  multa em valor fixo, que saía como 0%. Juros que arredondam para R$ 0,00
+  por dia são rejeitados.
+
 Detalhes, pendências e testes por item: `docs/IMPROVEMENTS-2026-12.md`.
 
 ### Corrigido (re-verificação independente 2026-11-20)
