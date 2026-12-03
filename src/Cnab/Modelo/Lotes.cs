@@ -165,14 +165,34 @@ public static class CalculadoraDeTotais
         var detalhes = 0;
         foreach (var titulo in lote.Titulos)
         {
-            detalhes += 2; // segmentos P e Q
-            if (titulo.Multa is not null || titulo.Instrucoes.Count > 0)
-            {
-                detalhes++; // segmento R
-            }
+            detalhes += ExigeSegmentoR(titulo) ? 3 : 2; // P + Q (+ R)
         }
 
         return 2 + detalhes; // header e trailer do lote
+    }
+
+    /// <summary>
+    /// Regra única (compartilhada com o gerador CNAB 240) que decide se um
+    /// título emite o segmento R: há multa ou mensagens/instruções.
+    /// </summary>
+    /// <param name="titulo">Título de cobrança.</param>
+    /// <returns><see langword="true"/> quando o segmento R é emitido.</returns>
+    internal static bool ExigeSegmentoR(Titulo titulo) =>
+        titulo.Multa is not null || titulo.Instrucoes.Count > 0;
+
+    /// <summary>
+    /// Quantidade de segmentos de detalhe que um pagamento ocupa no lote
+    /// (regra compartilhada com o gerador CNAB 240): O para arrecadação/tributo,
+    /// J + J-52 para boleto e A + B para os demais tipos.
+    /// </summary>
+    /// <param name="pagamento">Pagamento.</param>
+    /// <returns>Quantidade de registros de detalhe.</returns>
+    internal static int SegmentosDoPagamento(Pagamento pagamento)
+    {
+        var barras = new string([.. (pagamento.CodigoDeBarras ?? string.Empty).Where(char.IsAsciiDigit)]);
+        return Arrecadacao.EhArrecadacao(barras) || pagamento.Tipo == TipoPagamento.TributoCodigoBarras
+            ? 1 // segmento O
+            : 2; // A+B ou J+J-52
     }
 
     /// <summary>
@@ -189,10 +209,7 @@ public static class CalculadoraDeTotais
         var detalhes = 0;
         foreach (var pagamento in lote.Pagamentos)
         {
-            var barras = new string([.. (pagamento.CodigoDeBarras ?? string.Empty).Where(char.IsAsciiDigit)]);
-            detalhes += Arrecadacao.EhArrecadacao(barras) || pagamento.Tipo == TipoPagamento.TributoCodigoBarras
-                ? 1 // segmento O
-                : 2; // A+B ou J+J-52
+            detalhes += SegmentosDoPagamento(pagamento);
         }
 
         return 2 + detalhes; // header e trailer do lote

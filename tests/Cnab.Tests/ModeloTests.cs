@@ -192,7 +192,11 @@ public class ModeloTests
         var totais = lote.CalcularTotais();
         Assert.Equal(3, totais.QuantidadeRegistros);
         Assert.Equal(600.60m, totais.SomaValores);
-        Assert.Equal(5, CalculadoraDeTotais.QuantidadeRegistros(lote));
+        // Item 10 do plano 2026-12: G057 (FEBRABAN V10.9, trailer de lote
+        // 18-23) conta header + todos os segmentos + trailer. Sem multa nem
+        // instruções, cada título ocupa P + Q: 1 + 3 × 2 + 1 = 8. O valor 5
+        // anterior (2 + 1 por título) contradizia o trailer gerado.
+        Assert.Equal(8, CalculadoraDeTotais.QuantidadeRegistros(lote));
     }
 
     [Fact]

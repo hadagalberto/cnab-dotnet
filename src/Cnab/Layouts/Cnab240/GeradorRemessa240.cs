@@ -353,7 +353,7 @@ public static class GeradorRemessa240
 
             yield return linhaQ;
 
-            if (titulo.Multa is not null || titulo.Instrucoes.Count > 0)
+            if (CalculadoraDeTotais.ExigeSegmentoR(titulo))
             {
                 sequencial++;
                 yield return PerfilBanco240.Aplicar(
