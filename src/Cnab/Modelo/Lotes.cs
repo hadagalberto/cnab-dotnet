@@ -1,5 +1,7 @@
 namespace Cnab.Modelo;
 
+using Cnab.Boleto;
+
 /// <summary>
 /// Lote de cobrança: um cedente e seus títulos para a mesma carteira/banco.
 /// O trailer do lote (quantidade de registros e soma dos valores) é derivado
@@ -150,17 +152,49 @@ public static class CalculadoraDeTotais
     }
 
     /// <summary>
-    /// Quantidade de registros de um lote de cobrança: header de lote + 1
-    /// registro por título (+1 por segmento adicional em layouts que usem
-    /// segmentos Q/R) + trailer de lote. No nível do domínio, cada título
-    /// contribui com um registro de detalhe.
+    /// Quantidade de registros de um lote de cobrança: header de lote + os
+    /// segmentos de cada título (P e Q sempre; R quando há multa ou instruções)
+    /// + trailer de lote. Corresponde ao campo G057 ("Quantidade de Registros
+    /// do Lote") escrito pelo gerador.
     /// </summary>
     /// <param name="lote">Lote de cobrança.</param>
     /// <returns>Quantidade de registros do lote.</returns>
-    public static int QuantidadeRegistros(LoteCobranca lote) => 2 + lote.Titulos.Count;
+    public static int QuantidadeRegistros(LoteCobranca lote)
+    {
+        ArgumentNullException.ThrowIfNull(lote);
+        var detalhes = 0;
+        foreach (var titulo in lote.Titulos)
+        {
+            detalhes += 2; // segmentos P e Q
+            if (titulo.Multa is not null || titulo.Instrucoes.Count > 0)
+            {
+                detalhes++; // segmento R
+            }
+        }
 
-    /// <summary>Quantidade de registros de um lote de pagamento (header + detalhes + trailer).</summary>
+        return 2 + detalhes; // header e trailer do lote
+    }
+
+    /// <summary>
+    /// Quantidade de registros de um lote de pagamento: header + segmentos de
+    /// cada lançamento (A+B para TED/DOC/Pix, J+J-52 para boleto e O para
+    /// tributo/arrecadação) + trailer de lote. Corresponde ao campo G057 do
+    /// trailer escrito pelo gerador.
+    /// </summary>
     /// <param name="lote">Lote de pagamento.</param>
     /// <returns>Quantidade de registros do lote.</returns>
-    public static int QuantidadeRegistros(LotePagamento lote) => 2 + lote.Pagamentos.Count;
+    public static int QuantidadeRegistros(LotePagamento lote)
+    {
+        ArgumentNullException.ThrowIfNull(lote);
+        var detalhes = 0;
+        foreach (var pagamento in lote.Pagamentos)
+        {
+            var barras = new string([.. (pagamento.CodigoDeBarras ?? string.Empty).Where(char.IsAsciiDigit)]);
+            detalhes += Arrecadacao.EhArrecadacao(barras) || pagamento.Tipo == TipoPagamento.TributoCodigoBarras
+                ? 1 // segmento O
+                : 2; // A+B ou J+J-52
+        }
+
+        return 2 + detalhes; // header e trailer do lote
+    }
 }

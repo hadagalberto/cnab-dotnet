@@ -91,7 +91,7 @@ public sealed record DetalheRemessaItau400
     public int TipoInscricaoEmpresa { get; init; }
 
     /// <summary>Número de inscrição da empresa, posições 4-17.</summary>
-    [CampoCnab("Número de Inscrição da Empresa", 4, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("Número de Inscrição da Empresa", 4, 14, TipoCampo.Numerico)]
     public string NumeroInscricaoEmpresa { get; init; } = string.Empty;
 
     /// <summary>Agência da empresa, posições 18-21.</summary>
@@ -211,7 +211,7 @@ public sealed record DetalheRemessaItau400
     public int TipoInscricaoPagador { get; init; }
 
     /// <summary>Número de inscrição do pagador, posições 221-234.</summary>
-    [CampoCnab("Número de Inscrição do Pagador", 221, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("Número de Inscrição do Pagador", 221, 14, TipoCampo.Numerico)]
     public string NumeroInscricaoPagador { get; init; } = string.Empty;
 
     /// <summary>Nome do pagador, posições 235-264.</summary>
@@ -418,7 +418,7 @@ public sealed record DetalheRetornoItau400
     public int TipoInscricaoEmpresa { get; init; }
 
     /// <summary>Número de inscrição da empresa, posições 4-17.</summary>
-    [CampoCnab("Número de Inscrição da Empresa", 4, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("Número de Inscrição da Empresa", 4, 14, TipoCampo.Numerico)]
     public string NumeroInscricaoEmpresa { get; init; } = string.Empty;
 
     /// <summary>Agência, posições 18-21.</summary>

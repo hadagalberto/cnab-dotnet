@@ -243,7 +243,7 @@ public sealed record DetalheRemessaBradesco400
     public int TipoInscricaoPagador { get; init; }
 
     /// <summary>Número de inscrição do pagador, posições 221-234.</summary>
-    [CampoCnab("Número de Inscrição do Pagador", 221, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("Número de Inscrição do Pagador", 221, 14, TipoCampo.Numerico)]
     public string NumeroInscricaoPagador { get; init; } = string.Empty;
 
     /// <summary>Nome do pagador, posições 235-274.</summary>
@@ -267,7 +267,7 @@ public sealed record DetalheRemessaBradesco400
     public string NomeCedente { get; init; } = string.Empty;
 
     /// <summary>CNPJ do cedente, posições 381-394.</summary>
-    [CampoCnab("CNPJ do Cedente", 381, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("CNPJ do Cedente", 381, 14, TipoCampo.Numerico)]
     public string CnpjCedente { get; init; } = string.Empty;
 
     /// <summary>Número sequencial do registro, posições 395-400.</summary>
@@ -456,7 +456,7 @@ public sealed record DetalheRetornoBradesco400
     public int TipoInscricaoEmpresa { get; init; }
 
     /// <summary>Número de inscrição da empresa, posições 4-17.</summary>
-    [CampoCnab("Número de Inscrição da Empresa", 4, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("Número de Inscrição da Empresa", 4, 14, TipoCampo.Numerico)]
     public string NumeroInscricaoEmpresa { get; init; } = string.Empty;
 
     /// <summary>Complemento, posições 18-20, brancos.</summary>

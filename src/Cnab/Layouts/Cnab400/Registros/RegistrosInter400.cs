@@ -211,7 +211,7 @@ public sealed record DetalheRemessaInter400
     public int TipoInscricaoPagador { get; init; }
 
     /// <summary>CPF/CNPJ do pagador, posições 223-236.</summary>
-    [CampoCnab("CPF/CNPJ do Pagador", 223, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("CPF/CNPJ do Pagador", 223, 14, TipoCampo.Numerico)]
     public string DocumentoPagador { get; init; } = string.Empty;
 
     /// <summary>Nome do pagador, posições 237-276.</summary>
@@ -260,7 +260,7 @@ public sealed record RegistroEmailRemessaInter400
     public string TipoDocumentoBeneficiarioFinal { get; init; } = string.Empty;
 
     /// <summary>CPF/CNPJ do beneficiário final, posições 64-77.</summary>
-    [CampoCnab("Documento do Beneficiário Final", 64, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("Documento do Beneficiário Final", 64, 14, TipoCampo.Numerico)]
     public string DocumentoBeneficiarioFinal { get; init; } = string.Empty;
 
     /// <summary>Nome do beneficiário final, posições 78-137.</summary>
@@ -391,7 +391,7 @@ public sealed record DetalheRetornoInter400
     public int TipoInscricaoEmpresa { get; init; }
 
     /// <summary>Número de inscrição da empresa, posições 4-17.</summary>
-    [CampoCnab("Número de Inscrição da Empresa", 4, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("Número de Inscrição da Empresa", 4, 14, TipoCampo.Numerico)]
     public string NumeroInscricaoEmpresa { get; init; } = string.Empty;
 
     /// <summary>Posições 18-20, zeros.</summary>
@@ -491,7 +491,7 @@ public sealed record DetalheRetornoInter400
     public string Filler222A226 { get; init; } = string.Empty;
 
     /// <summary>CPF/CNPJ do pagador, posições 227-240.</summary>
-    [CampoCnab("CPF/CNPJ do Pagador", 227, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("CPF/CNPJ do Pagador", 227, 14, TipoCampo.Numerico)]
     public string DocumentoPagador { get; init; } = string.Empty;
 
     /// <summary>Motivo da rejeição em texto livre, posições 241-380 (somente ocorrência 03).</summary>
@@ -499,7 +499,7 @@ public sealed record DetalheRetornoInter400
     public string MotivoRejeicao { get; init; } = string.Empty;
 
     /// <summary>Número de operação, posições 381-394 (campo livre do código de barras).</summary>
-    [CampoCnab("Número da Operação", 381, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("Número da Operação", 381, 14, TipoCampo.Numerico)]
     public string NumeroOperacao { get; init; } = string.Empty;
 
     /// <summary>Número sequencial do registro, posições 395-400.</summary>

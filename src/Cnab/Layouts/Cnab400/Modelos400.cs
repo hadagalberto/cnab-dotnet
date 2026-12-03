@@ -49,6 +49,13 @@ public sealed record Remessa400
     /// <summary>Código de ocorrência/movimento de entrada (padrão "01" nos manuais).</summary>
     public int CodigoMovimentoEntrada { get; init; } = 1;
 
+    /// <summary>
+    /// Condição de emissão do boleto do Bradesco (posição 93 do registro 1):
+    /// 1 = emissão pelo banco, 2 = emissão pelo cliente. O manual e o cadastro
+    /// usual da carteira registrada usam 2; por isso é o padrão.
+    /// </summary>
+    public int CondicaoEmissaoBradesco { get; init; } = 2;
+
     /// <summary>Títulos emitidos no arquivo.</summary>
     public IReadOnlyList<Titulo> Titulos { get; init; } = [];
 

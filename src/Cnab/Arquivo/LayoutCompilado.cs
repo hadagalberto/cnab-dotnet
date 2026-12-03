@@ -157,7 +157,11 @@ internal sealed class LayoutCompilado
         var ok = attr.Tipo switch
         {
             TipoCampo.Alfanumerico => tipo == typeof(string),
-            TipoCampo.Numerico => tipo == typeof(int) || tipo == typeof(long),
+            // Numérico também aceita string para campos longos (CPF/CNPJ de
+            // 14 posições): o conteúdo continua sendo validado como dígitos e
+            // preenchido com zeros à esquerda, sem perder zeros significativos
+            // na leitura (item 1 do marco 2026-12).
+            TipoCampo.Numerico => tipo == typeof(int) || tipo == typeof(long) || tipo == typeof(string),
             TipoCampo.NumericoDecimal => tipo == typeof(decimal),
             TipoCampo.DataDdMmAa or TipoCampo.DataDdMmAaaa => tipo == typeof(DateOnly),
             _ => true,
@@ -184,7 +188,7 @@ internal sealed class LayoutCompilado
         MethodInfo metodo = attr.Tipo switch
         {
             TipoCampo.Alfanumerico => EscreverHelpers.MetodoTexto,
-            TipoCampo.Numerico => EscreverHelpers.MetodoInteiro(prop.PropertyType),
+            TipoCampo.Numerico => EscreverHelpers.MetodoNumerico(prop.PropertyType),
             TipoCampo.NumericoDecimal => EscreverHelpers.MetodoDecimal,
             TipoCampo.DataDdMmAa => EscreverHelpers.MetodoData6,
             TipoCampo.DataDdMmAaaa => EscreverHelpers.MetodoData8,
@@ -228,6 +232,8 @@ internal sealed class LayoutCompilado
     {
         private static readonly MethodInfo TextoInfo = typeof(EscreverHelpers).GetMethod(
             nameof(EscreverTexto), BindingFlags.NonPublic | BindingFlags.Static)!;
+        private static readonly MethodInfo TextoNumericoInfo = typeof(EscreverHelpers).GetMethod(
+            nameof(EscreverTextoNumerico), BindingFlags.NonPublic | BindingFlags.Static)!;
         private static readonly MethodInfo InteiroInfo = typeof(EscreverHelpers).GetMethod(
             nameof(EscreverInteiro), BindingFlags.NonPublic | BindingFlags.Static)!;
         private static readonly MethodInfo LongInfo = typeof(EscreverHelpers).GetMethod(
@@ -240,6 +246,10 @@ internal sealed class LayoutCompilado
             nameof(EscreverData8), BindingFlags.NonPublic | BindingFlags.Static)!;
 
         public static MethodInfo MetodoTexto => TextoInfo;
+        public static MethodInfo MetodoNumerico(Type tipoPropriedade) =>
+            (Nullable.GetUnderlyingType(tipoPropriedade) ?? tipoPropriedade) == typeof(string)
+                ? TextoNumericoInfo
+                : MetodoInteiro(tipoPropriedade);
         public static MethodInfo MetodoInteiro(Type tipoPropriedade)
         {
             // Nullable.GetUnderlyingType devolve null para tipos NÃO anuláveis:
@@ -271,6 +281,40 @@ internal sealed class LayoutCompilado
             }
 
             normalizado.CopyTo(0, linha, inicio, normalizado.Length);
+        }
+
+        /// <summary>
+        /// Escreve um campo numérico representado por string (CPF/CNPJ longos):
+        /// valida que só há dígitos e preenche com zeros à esquerda, preservando
+        /// os zeros significativos do documento.
+        /// </summary>
+        private static void EscreverTextoNumerico(
+            string? valor,
+            char[] linha,
+            int inicio,
+            int tamanho,
+            string nome)
+        {
+            if (string.IsNullOrEmpty(valor))
+            {
+                Zerar(linha, inicio, tamanho);
+                return;
+            }
+
+            foreach (var c in valor)
+            {
+                if (!char.IsAsciiDigit(c))
+                {
+                    throw new CampoCnabException(
+                        $"Campo numérico contém caractere não numérico '{c}'",
+                        nome,
+                        null,
+                        inicio + 1,
+                        tamanho);
+                }
+            }
+
+            EscreverDigitos(valor, linha, inicio, tamanho, nome);
         }
 
         private static void EscreverInteiro(
@@ -449,7 +493,7 @@ internal sealed class LayoutCompilado
         MethodInfo metodo = attr.Tipo switch
         {
             TipoCampo.Alfanumerico => LerHelpers.MetodoTexto,
-            TipoCampo.Numerico => LerHelpers.MetodoInteiro(prop.PropertyType, anulavel),
+            TipoCampo.Numerico => LerHelpers.MetodoNumerico(prop.PropertyType, anulavel),
             TipoCampo.NumericoDecimal => LerHelpers.MetodoDecimal(anulavel),
             TipoCampo.DataDdMmAa => LerHelpers.MetodoData6(anulavel),
             TipoCampo.DataDdMmAaaa => LerHelpers.MetodoData8(anulavel),
@@ -495,6 +539,8 @@ internal sealed class LayoutCompilado
     {
         private static readonly MethodInfo TextoInfo = typeof(LerHelpers).GetMethod(
             nameof(LerTexto), BindingFlags.NonPublic | BindingFlags.Static)!;
+        private static readonly MethodInfo TextoNumericoInfo = typeof(LerHelpers).GetMethod(
+            nameof(LerTextoNumerico), BindingFlags.NonPublic | BindingFlags.Static)!;
         private static readonly MethodInfo InteiroAnulavelInfo = typeof(LerHelpers).GetMethod(
             nameof(LerInteiroAnulavel), BindingFlags.NonPublic | BindingFlags.Static)!;
         private static readonly MethodInfo InteiroObrigatorioInfo = typeof(LerHelpers).GetMethod(
@@ -517,6 +563,11 @@ internal sealed class LayoutCompilado
             nameof(LerData8Obrigatoria), BindingFlags.NonPublic | BindingFlags.Static)!;
 
         public static MethodInfo MetodoTexto => TextoInfo;
+
+        public static MethodInfo MetodoNumerico(Type tipoPropriedade, bool anulavel) =>
+            (Nullable.GetUnderlyingType(tipoPropriedade) ?? tipoPropriedade) == typeof(string)
+                ? TextoNumericoInfo
+                : MetodoInteiro(tipoPropriedade, anulavel);
 
         public static MethodInfo MetodoInteiro(Type tipoPropriedade, bool anulavel)
         {
@@ -542,6 +593,63 @@ internal sealed class LayoutCompilado
 
         private static string LerTexto(string linha, int inicio, int tamanho) =>
             linha.Substring(inicio, tamanho).TrimEnd(' ');
+
+        /// <summary>
+        /// Lê um campo numérico textual (CPF/CNPJ) preservando os zeros à
+        /// esquerda. Espaços só são aceitos quando o campo inteiro está em
+        /// branco (campo não utilizado nos manuais).
+        /// </summary>
+        private static string LerTextoNumerico(
+            string linha,
+            int inicio,
+            int tamanho,
+            string nome,
+            int? numeroLinha)
+        {
+            var campo = linha.AsSpan(inicio, tamanho);
+            var temDigito = false;
+            foreach (var c in campo)
+            {
+                if (c == ' ')
+                {
+                    continue;
+                }
+
+                if (!char.IsAsciiDigit(c))
+                {
+                    throw new CampoCnabException(
+                        $"Caractere '{c}' inválido em campo numérico",
+                        nome,
+                        numeroLinha,
+                        inicio + 1,
+                        tamanho);
+                }
+
+                temDigito = true;
+            }
+
+            if (!temDigito)
+            {
+                return string.Empty;
+            }
+
+            // Um campo preenchido não pode ter espaços misturados a dígitos:
+            // o padrão exige zeros à esquerda, não brancos.
+            foreach (var c in campo)
+            {
+                if (c == ' ')
+                {
+                    throw new CampoCnabException(
+                        "Espaço em campo numérico preenchido (use zeros à esquerda)",
+                        nome,
+                        numeroLinha,
+                        inicio + 1,
+                        tamanho);
+                }
+            }
+
+            return campo.ToString();
+        }
 
         private static int? LerInteiroAnulavel(
             string linha,

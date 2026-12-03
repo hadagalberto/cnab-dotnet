@@ -28,7 +28,7 @@ public static class ComandoGenerate
             return ResultadoCli.Uso("'generate' exige --layout <240|400>.");
         }
 
-        if (!ArquivoTexto.TentarLer(opcoes.Alvo, out var conteudoJson, out var erroLeitura))
+        if (!ArquivoTexto.TentarLerUtf8(opcoes.Alvo, out var conteudoJson, out var erroLeitura))
         {
             return ResultadoCli.Erro(erroLeitura);
         }

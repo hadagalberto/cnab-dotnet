@@ -82,7 +82,7 @@ public static class GeradorRemessa400
                 Especie = Codigos400.Especies[titulo.Especie].ToString("00", CultureInfo.InvariantCulture).PadLeft(2, '0'),
                 Aceite = titulo.Aceite ? "A" : "N",
                 DataEmissao = titulo.DataEmissao,
-                Juros = titulo.Juros?.Valor ?? 0m,
+                Juros = JurosDiarioEmReais(titulo),
                 DataLimiteDesconto = titulo.Desconto?.DataLimite,
                 Desconto = titulo.Desconto?.Valor ?? 0m,
                 Abatimento = titulo.Abatimento ?? 0m,
@@ -151,6 +151,7 @@ public static class GeradorRemessa400
                 ContaCorrente = int.Parse(Digitos(conta.Conta, 7, "Conta"), CultureInfo.InvariantCulture),
                 DvConta = int.Parse(Digito(conta.DvConta), CultureInfo.InvariantCulture),
                 ControleParticipante = titulo.NumeroDocumento,
+                CondicaoEmissao = remessa.CondicaoEmissaoBradesco,
                 IdentificativoMulta = titulo.Multa is null ? 0 : 2,
                 PercentualMulta = titulo.Multa is { Tipo: TipoMulta.Percentual } multa ? multa.Valor : 0m,
                 NossoNumero = nossoNumero,
@@ -161,7 +162,7 @@ public static class GeradorRemessa400
                 Especie = Codigos400.Especies[titulo.Especie],
                 DataEmissao = titulo.DataEmissao,
                 Instrucao1 = titulo.Protesto is not null ? 6 : 0,
-                ValorMoraDia = titulo.Juros?.Valor ?? 0m,
+                ValorMoraDia = JurosDiarioEmReais(titulo),
                 DataLimiteDesconto = titulo.Desconto?.DataLimite,
                 Desconto = titulo.Desconto?.Valor ?? 0m,
                 Abatimento = titulo.Abatimento ?? 0m,
@@ -245,7 +246,7 @@ public static class GeradorRemessa400
                 DataEmissao = titulo.DataEmissao,
                 InstrucaoProtesto = protesto ? 6 : 0,
                 DiasProtesto = protesto ? titulo.Protesto!.Dias : 0,
-                JurosDia = titulo.Juros?.Valor ?? 0m,
+                JurosDia = JurosDiarioEmReais(titulo),
                 DataLimiteDesconto = titulo.Desconto?.DataLimite,
                 Desconto = titulo.Desconto?.Valor ?? 0m,
                 InstrucaoNegativacao = titulo.Protesto?.Tipo is TipoProtesto.NegativarDiasCorridos ? 6 : 0,
@@ -286,6 +287,33 @@ public static class GeradorRemessa400
         _ => throw new ArgumentException(
             $"Carteira Itaú '{carteira}' sem código de carteira publicado na NOTA 5 do manual.", nameof(carteira)),
     };
+
+    /// <summary>
+    /// Converte os juros do domínio para o valor em reais por dia exigido
+    /// pelos campos "Juros de Mora"/"Valor de Mora por Dia" dos registros
+    /// CNAB 400 (Itaú, Bradesco e Sicredi). Percentuais são calculados sobre o
+    /// valor do título; o percentual mensal é dividido por 30 (convenção dos
+    /// manuais para juros diários). Arredondamento comercial (afastado de
+    /// zero) em 2 casas.
+    /// </summary>
+    private static decimal JurosDiarioEmReais(Titulo titulo)
+    {
+        if (titulo.Juros is not { } juros)
+        {
+            return 0m;
+        }
+
+        var diario = juros.Tipo switch
+        {
+            TipoJuros.ValorDiario => juros.Valor,
+            TipoJuros.PercentualDiario => titulo.Valor * juros.Valor / 100m,
+            TipoJuros.PercentualMensal => titulo.Valor * juros.Valor / 100m / 30m,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(titulo), juros.Tipo, "Tipo de juros sem conversão para valor diário."),
+        };
+
+        return decimal.Round(diario, 2, MidpointRounding.AwayFromZero);
+    }
 
     private static string novoNumeroSemDv(string nossoNumeroComDv, int tamanho) =>
         novoNumeroDv(nossoNumeroComDv).Length == 0
@@ -360,5 +388,13 @@ public static class GeradorRemessa400
         }
 
         remessa.Cedente.Conta.Validar();
+
+        if (remessa.Banco.Codigo == 237 && remessa.CondicaoEmissaoBradesco is not (1 or 2))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(remessa),
+                remessa.CondicaoEmissaoBradesco,
+                "A condição de emissão do Bradesco deve ser 1 (banco) ou 2 (cliente).");
+        }
     }
 }

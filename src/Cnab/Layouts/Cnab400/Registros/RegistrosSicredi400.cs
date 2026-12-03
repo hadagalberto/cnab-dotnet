@@ -41,7 +41,7 @@ public sealed record HeaderRemessaSicredi400
     public string CodigoBeneficiario { get; init; } = string.Empty;
 
     /// <summary>CPF/CNPJ do beneficiário, posições 32-45.</summary>
-    [CampoCnab("CPF/CNPJ do Beneficiário", 32, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("CPF/CNPJ do Beneficiário", 32, 14, TipoCampo.Numerico)]
     public string DocumentoBeneficiario { get; init; } = string.Empty;
 
     /// <summary>Filler, posições 46-76, brancos.</summary>
@@ -270,7 +270,7 @@ public sealed record DetalheRemessaSicredi400
     public string Filler220 { get; init; } = "0";
 
     /// <summary>CPF/CNPJ do pagador, posições 221-234.</summary>
-    [CampoCnab("CPF/CNPJ do Pagador", 221, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("CPF/CNPJ do Pagador", 221, 14, TipoCampo.Numerico)]
     public string DocumentoPagador { get; init; } = string.Empty;
 
     /// <summary>Nome do pagador, posições 235-274.</summary>
@@ -302,7 +302,7 @@ public sealed record DetalheRemessaSicredi400
     public string CodigoPagadorCliente { get; init; } = string.Empty;
 
     /// <summary>CPF/CNPJ do beneficiário final, posições 340-353.</summary>
-    [CampoCnab("CPF/CNPJ do Beneficiário Final", 340, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("CPF/CNPJ do Beneficiário Final", 340, 14, TipoCampo.Numerico)]
     public string DocumentoBeneficiarioFinal { get; init; } = string.Empty;
 
     /// <summary>Nome do beneficiário final, posições 354-394.</summary>
@@ -372,7 +372,7 @@ public sealed record HeaderRetornoSicredi400
     public string CodigoBeneficiario { get; init; } = string.Empty;
 
     /// <summary>CPF/CNPJ do beneficiário, posições 32-45.</summary>
-    [CampoCnab("CPF/CNPJ do Beneficiário", 32, 14, TipoCampo.Alfanumerico)]
+    [CampoCnab("CPF/CNPJ do Beneficiário", 32, 14, TipoCampo.Numerico)]
     public string DocumentoBeneficiario { get; init; } = string.Empty;
 
     /// <summary>Filler, posições 46-76, brancos.</summary>
