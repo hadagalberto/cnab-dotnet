@@ -76,4 +76,44 @@ public static class EscritorDeArquivo
 
         return construtor.ToString();
     }
+
+    /// <summary>
+    /// Escreve as linhas num <see cref="TextWriter"/>, com o mesmo delimitador
+    /// e a mesma regra de delimitador final de <see cref="Montar"/>, sem montar
+    /// o arquivo inteiro numa string. A codificação é a do escritor: para
+    /// arquivos use <see cref="CnabEncoding.AbrirEscritor(string)"/> (Latin-1).
+    /// </summary>
+    /// <param name="linhas">Linhas (registros) sem delimitadores.</param>
+    /// <param name="destino">Escritor de destino; não é fechado.</param>
+    /// <param name="opcoes">Opções de montagem; padrão CRLF.</param>
+    /// <exception cref="ArgumentException">Nenhuma linha informada.</exception>
+    public static void Escrever(IEnumerable<string> linhas, TextWriter destino, OpcoesArquivo? opcoes = null)
+    {
+        ArgumentNullException.ThrowIfNull(linhas);
+        ArgumentNullException.ThrowIfNull(destino);
+        opcoes ??= OpcoesArquivo.Padrao;
+
+        var fim = opcoes.Fim == OpcoesArquivo.FimDeLinha.CrLf ? "\r\n" : "\n";
+        var primeira = true;
+        foreach (var linha in linhas)
+        {
+            if (!primeira)
+            {
+                destino.Write(fim);
+            }
+
+            destino.Write(linha);
+            primeira = false;
+        }
+
+        if (primeira)
+        {
+            throw new ArgumentException("O arquivo precisa de pelo menos um registro.", nameof(linhas));
+        }
+
+        if (opcoes.DelimitadorFinal)
+        {
+            destino.Write(fim);
+        }
+    }
 }

@@ -59,6 +59,7 @@ published, `dotnet add package Cnab` will be enough.
 Complete example (compiles with a reference to `Cnab`):
 
 ```csharp
+using Cnab.Arquivo;
 using Cnab.Layouts.Cnab400;
 using Cnab.Modelo;
 
@@ -100,8 +101,14 @@ var remessa = new Remessa400
     CodigoBeneficiario = "00623",
     Titulos = [titulo],
 };
-var conteudo = GeradorRemessa400.Gerar(remessa); // CRLF + Latin-1 by default
-File.WriteAllBytes("remessa.rem", System.Text.Encoding.Latin1.GetBytes(conteudo));
+var conteudo = GeradorRemessa400.Gerar(remessa); // CRLF by default
+File.WriteAllBytes("remessa.rem", CnabEncoding.Latin1.GetBytes(conteudo));
+
+// Or straight to the file, without building the whole string:
+using (var escritor = CnabEncoding.AbrirEscritor("remessa.rem"))
+{
+    GeradorRemessa400.Gerar(remessa, escritor);
+}
 ```
 
 For CNAB 240, use `Remessa240`, `LoteCobranca` and `GeradorRemessa240.Gerar`.
@@ -110,21 +117,37 @@ Trailer counts and totals are computed automatically.
 ## Library: parse a retorno
 
 ```csharp
+using Cnab.Arquivo;
 using Cnab.Layouts.Cnab240;
 using Cnab.Layouts.Cnab400;
 
-var retorno400 = LeitorRetorno400.Ler(File.ReadAllText("retorno.ret"));
-foreach (var item in retorno400.Itens)
+// CNAB files are Latin-1: File.ReadAllText without an encoding reads UTF-8
+// and corrupts accents. CnabEncoding opens Latin-1 and drops a UTF-8 BOM.
+using (var leitor = CnabEncoding.AbrirLeitor("retorno.ret"))
 {
-    Console.WriteLine($"{item.NossoNumero}: {item.Ocorrencia?.Descricao} — {item.Valores?.ValorPago}");
+    // LerItens yields one item at a time without keeping the file in memory.
+    foreach (var item in LeitorRetorno400.LerItens(leitor))
+    {
+        Console.WriteLine($"{item.NossoNumero}: {item.Ocorrencia?.Descricao} — {item.Valores?.ValorPago}");
+    }
 }
 
-var retorno240 = LeitorRetorno240.Ler(File.ReadAllText("retorno240.ret"));
-foreach (var lote in retorno240.Lotes)
+using (var leitor = CnabEncoding.AbrirLeitor("retorno240.ret"))
 {
-    foreach (var item in lote.Itens)
+    var retorno240 = LeitorRetorno240.Ler(leitor);
+    foreach (var lote in retorno240.Lotes)
     {
-        Console.WriteLine($"{item.Titulo?.NossoNumero}: {item.Ocorrencia?.Codigo}");
+        foreach (var item in lote.Itens)
+        {
+            Console.WriteLine($"{item.Titulo?.NossoNumero}: {item.Ocorrencia?.Codigo}");
+
+            // Payment retornos (segments A, J and O, with the Z authentication).
+            if (item.Pagamento is { } pagamento)
+            {
+                Console.WriteLine(
+                    $"{pagamento.SeuNumero}: {pagamento.ValorReal} on {pagamento.DataEfetivacao} ({pagamento.Autenticacao})");
+            }
+        }
     }
 }
 ```
@@ -182,8 +205,13 @@ exit with code 2.
   equal to the sums of the domain models.
 - **CLI** — valid and invalid vectors for validate, JSON parsing, inspect and
   byte-exact generation.
-- **Performance** — a test parses **1,000,000 CNAB 240 lines** with a generous
-  60-second bound (normally under 1 second).
+- **Performance** — `DesempenhoLeitorRealTests` reads 999,999 lines of an Itaú
+  CNAB 400 retorno with the real reader (`LeitorRetorno400.LerItens`): about
+  1.1 s and 2.0 KB allocated per line (net10.0, Release; the 400-character
+  line alone is 824 bytes as a .NET string). Before this version,
+  `Ler(string)` allocated about 3.3 KB per line. A separate test parses
+  1,000,000 CNAB 240 records with the record engine only, not the retorno
+  reader (generous 60-second bound).
 - **Hardening (milestone 5)** — UTF-8 BOM, lone CR, empty/accented paths,
   invalid `--output`, unsupported bank, invalid time, spaces inside numeric
   fields, missing trailer and 1,000 titles; retorno samples cover every
@@ -196,8 +224,10 @@ exit with code 2.
 dotnet run --project benchmarks/Cnab.Benchmarks -c Release
 ```
 
-Includes `MotorDeRegistros` (1,000 and 100,000 lines) and `ParseUmMilhao`,
-which measures parsing 1,000,000 240-position records directly.
+Includes `MotorDeRegistros` (1,000 and 100,000 lines), `ParseUmMilhao`, which
+measures the record engine on 1,000,000 240-position records, and
+`LeitorRetornoReal.LeitorRetorno400_1M`, which measures the real retorno
+reader on 999,999 lines (measured: 1.06 s and 1.86 GB allocated in total).
 
 ## License
 

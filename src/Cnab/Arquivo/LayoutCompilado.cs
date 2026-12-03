@@ -591,8 +591,19 @@ internal sealed class LayoutCompilado
         public static MethodInfo MetodoData8(bool anulavel) =>
             anulavel ? Data8AnulavelInfo : Data8ObrigatoriaInfo;
 
-        private static string LerTexto(string linha, int inicio, int tamanho) =>
-            linha.Substring(inicio, tamanho).TrimEnd(' ');
+        // Uma só alocação por campo: o tamanho sem os brancos à direita é
+        // calculado antes do Substring (Substring + TrimEnd alocava duas
+        // strings em todo campo com brancos à direita).
+        private static string LerTexto(string linha, int inicio, int tamanho)
+        {
+            var fim = inicio + tamanho;
+            while (fim > inicio && linha[fim - 1] == ' ')
+            {
+                fim--;
+            }
+
+            return fim == inicio ? string.Empty : linha.Substring(inicio, fim - inicio);
+        }
 
         /// <summary>
         /// Lê um campo numérico textual (CPF/CNPJ) preservando os zeros à
@@ -789,11 +800,8 @@ internal sealed class LayoutCompilado
             string nome,
             int? numeroLinha)
         {
-            if (!DateOnly.TryParse(
-                    string.Create(CultureInfo.InvariantCulture, $"{ano:0000}-{mes:00}-{dia:00}"),
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out var data))
+            // Validação direta, sem montar e reparsear uma string por data.
+            if (ano is < 1 or > 9999 || mes is < 1 or > 12 || dia < 1 || dia > DateTime.DaysInMonth(ano, mes))
             {
                 throw new CampoCnabException(
                     "Data inválida (dia, mês e/ou ano inexistente)",
@@ -803,7 +811,7 @@ internal sealed class LayoutCompilado
                     tamanho);
             }
 
-            return data;
+            return new DateOnly(ano, mes, dia);
         }
 
         private static long ConverterDigitos(

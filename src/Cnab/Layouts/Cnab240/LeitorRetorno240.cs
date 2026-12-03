@@ -134,65 +134,131 @@ public static class LeitorRetorno240
     public static Retorno240 Ler(string conteudo, Banco? banco = null)
     {
         ArgumentNullException.ThrowIfNull(conteudo);
+        var leitura = new Leitura(banco, manterItens: true);
         var linhas = LinhasCnab.Separar(conteudo);
-        if (linhas.Count < 3)
+        for (var i = 0; i < linhas.Count; i++)
         {
-            throw new CampoCnabException("Arquivo retorno incompleto: esperado header, lote e trailer.");
+            leitura.Processar(linhas[i], i + 1);
         }
 
-        var h7815 = EhSantanderH7815(linhas[0]);
-        var header = h7815
-            ? ProjetarHeaderArquivo(RegistroCnab<HeaderArquivoRetornoSantander240>.Ler(linhas[0], 1))
-            : RegistroCnab<HeaderArquivo240>.Ler(linhas[0], 1);
-        if (header.TipoRegistro != Codigos240.HeaderArquivo)
+        return leitura.Concluir(linhas.Count);
+    }
+
+    /// <summary>
+    /// Parseia um arquivo retorno lido de um <see cref="TextReader"/> (CRLF,
+    /// LF ou CR), sem montar o arquivo inteiro numa string. Para arquivos em
+    /// disco use <see cref="CnabEncoding.AbrirLeitor(string)"/>, que lê em
+    /// Latin-1. Para não manter todos os itens em memória, use
+    /// <see cref="LerItens(TextReader, Banco?)"/>.
+    /// </summary>
+    /// <param name="leitor">Leitor do arquivo; não é fechado.</param>
+    /// <param name="banco">Banco esperado; quando informado, confere o header.</param>
+    /// <returns>Arquivo parseado.</returns>
+    /// <exception cref="CampoCnabException">Linha inválida ou campo inconsistente.</exception>
+    public static Retorno240 Ler(TextReader leitor, Banco? banco = null)
+    {
+        ArgumentNullException.ThrowIfNull(leitor);
+        var leitura = new Leitura(banco, manterItens: true);
+        var numeroLinha = 0;
+        while (leitor.ReadLine() is { } linha)
         {
-            throw new CampoCnabException(
-                "Primeira linha não é header de arquivo (tipo 0).", "Tipo de Registro", 1, 8, 1);
+            leitura.Processar(linha, ++numeroLinha);
         }
 
-        var emissor = banco ?? Bancos.Obter(header.Banco);
-        if (header.Banco != emissor.Codigo)
+        return leitura.Concluir(numeroLinha);
+    }
+
+    /// <summary>
+    /// Lê os itens um a um, sem guardar os já devolvidos. Um item é devolvido
+    /// quando o próximo item principal (segmento T, A, J ou O) começa ou o lote
+    /// fecha, porque o U completa o T anterior e o Z completa o pagamento
+    /// anterior. Header, lotes e trailers são validados com as mesmas regras
+    /// de <see cref="Ler(string, Banco?)"/>; um erro aparece quando a linha
+    /// com problema é alcançada.
+    /// </summary>
+    /// <param name="leitor">Leitor do arquivo; não é fechado.</param>
+    /// <param name="banco">Banco esperado; quando informado, confere o header.</param>
+    /// <returns>Itens na ordem do arquivo, de todos os lotes.</returns>
+    public static IEnumerable<ItemRetorno240> LerItens(TextReader leitor, Banco? banco = null)
+    {
+        ArgumentNullException.ThrowIfNull(leitor);
+        return Iterar(leitor, banco);
+    }
+
+    private static IEnumerable<ItemRetorno240> Iterar(TextReader leitor, Banco? banco)
+    {
+        var leitura = new Leitura(banco, manterItens: false);
+        var numeroLinha = 0;
+        while (leitor.ReadLine() is { } linha)
         {
-            throw new CampoCnabException(
-                $"Banco do header ({header.Banco:000}) difere do esperado ({emissor.Codigo:000}).",
-                "Código do Banco", 1, 1, 3);
+            leitura.Processar(linha, ++numeroLinha);
+            while (leitura.Prontos.Count > 0)
+            {
+                yield return leitura.Prontos.Dequeue();
+            }
         }
 
-        var perfil = PerfilBanco240.Obter(emissor);
-        var lotes = new List<LoteRetorno240>();
-        LoteRetorno240? loteAtual = null;
-        TrailerArquivo240? trailerArquivo = null;
-
-        for (var i = 1; i < linhas.Count; i++)
+        _ = leitura.Concluir(numeroLinha);
+        while (leitura.Prontos.Count > 0)
         {
-            var linha = linhas[i];
-            var numeroLinha = i + 1;
+            yield return leitura.Prontos.Dequeue();
+        }
+    }
+
+    /// <summary>Estado da leitura linha a linha, comum a <c>Ler</c> e <c>LerItens</c>.</summary>
+    private sealed class Leitura(Banco? bancoEsperado, bool manterItens)
+    {
+        private readonly List<LoteRetorno240> _lotes = [];
+        private Banco? _emissor;
+        private HeaderArquivo240? _header;
+        private string? _linhaHeader;
+        private PerfilBanco240? _perfil;
+        private bool _h7815;
+        private LoteRetorno240? _loteAtual;
+        private TrailerArquivo240? _trailer;
+        private string? _linhaTrailer;
+
+        /// <summary>Itens que já não podem mudar (só usado quando os itens não são mantidos).</summary>
+        public Queue<ItemRetorno240> Prontos { get; } = new();
+
+        public void Processar(string linha, int numeroLinha)
+        {
+            if (_header is null)
+            {
+                LerHeader(linha);
+                return;
+            }
+
             var tipo = Tipo(linha, numeroLinha);
             switch (tipo)
             {
                 case Codigos240.HeaderLote:
-                    loteAtual = NovoLote(linha, numeroLinha, perfil, h7815) with { LinhaHeader = linha };
-                    lotes.Add(loteAtual);
+                    LiberarTodos();
+                    _loteAtual = NovoLote(linha, numeroLinha, _perfil!, _h7815) with { LinhaHeader = linha };
+                    _lotes.Add(_loteAtual);
                     break;
                 case Codigos240.Detalhe:
-                    if (loteAtual is null)
+                    if (_loteAtual is null)
                     {
                         throw new CampoCnabException("Detalhe fora de lote.", null, numeroLinha);
                     }
 
-                    AdicionarDetalhe(loteAtual, linha, numeroLinha, emissor, h7815);
+                    AdicionarDetalhe(_loteAtual, linha, numeroLinha, _emissor!, _h7815);
+                    LiberarProntos();
                     break;
                 case Codigos240.TrailerLote:
-                    if (loteAtual is null)
+                    if (_loteAtual is null)
                     {
                         throw new CampoCnabException("Trailer de lote fora de lote.", null, numeroLinha);
                     }
 
-                    FecharLote(loteAtual, linha, numeroLinha);
-                    lotes[^1] = loteAtual with { LinhaTrailer = linha };
+                    FecharLote(_loteAtual, linha, numeroLinha);
+                    _lotes[^1] = _loteAtual with { LinhaTrailer = linha };
+                    LiberarTodos();
                     break;
                 case Codigos240.TrailerArquivo:
-                    trailerArquivo = RegistroCnab<TrailerArquivo240>.Ler(linha, numeroLinha);
+                    _trailer = RegistroCnab<TrailerArquivo240>.Ler(linha, numeroLinha);
+                    _linhaTrailer = linha;
                     break;
                 default:
                     throw new CampoCnabException(
@@ -200,22 +266,104 @@ public static class LeitorRetorno240
             }
         }
 
-        if (trailerArquivo is null)
+        public Retorno240 Concluir(int quantidadeLinhas)
         {
-            throw new CampoCnabException("Arquivo retorno sem trailer de arquivo (tipo 9).");
+            if (quantidadeLinhas < 3)
+            {
+                throw new CampoCnabException("Arquivo retorno incompleto: esperado header, lote e trailer.");
+            }
+
+            if (_trailer is null)
+            {
+                throw new CampoCnabException("Arquivo retorno sem trailer de arquivo (tipo 9).");
+            }
+
+            LiberarTodos();
+            return new Retorno240
+            {
+                Banco = _emissor!,
+                HeaderArquivo = _header!,
+                LinhaHeaderArquivo = _linhaHeader,
+                Lotes = _lotes,
+                TrailerArquivo = _trailer,
+                LinhaTrailerArquivo = _linhaTrailer,
+                Perfil = _perfil!,
+                LayoutSantanderH7815 = _h7815,
+            };
         }
 
-        return new Retorno240
+        private void LerHeader(string linha)
         {
-            Banco = emissor,
-            HeaderArquivo = header,
-            LinhaHeaderArquivo = linhas[0],
-            Lotes = lotes,
-            TrailerArquivo = trailerArquivo,
-            LinhaTrailerArquivo = trailerArquivo is null ? null : linhas[^1],
-            Perfil = perfil,
-            LayoutSantanderH7815 = h7815,
-        };
+            _h7815 = EhSantanderH7815(linha);
+            var header = _h7815
+                ? ProjetarHeaderArquivo(RegistroCnab<HeaderArquivoRetornoSantander240>.Ler(linha, 1))
+                : RegistroCnab<HeaderArquivo240>.Ler(linha, 1);
+            if (header.TipoRegistro != Codigos240.HeaderArquivo)
+            {
+                throw new CampoCnabException(
+                    "Primeira linha não é header de arquivo (tipo 0).", "Tipo de Registro", 1, 8, 1);
+            }
+
+            var emissor = bancoEsperado ?? Bancos.Obter(header.Banco);
+            if (header.Banco != emissor.Codigo)
+            {
+                throw new CampoCnabException(
+                    $"Banco do header ({header.Banco:000}) difere do esperado ({emissor.Codigo:000}).",
+                    "Código do Banco", 1, 1, 3);
+            }
+
+            _header = header;
+            _linhaHeader = linha;
+            _emissor = emissor;
+            _perfil = PerfilBanco240.Obter(emissor);
+        }
+
+        // Um item só pode mudar enquanto for o último item principal do lote
+        // (o U completa o T; o Z completa o último pagamento). Tudo antes do
+        // último item principal está pronto.
+        private void LiberarProntos()
+        {
+            if (manterItens || _loteAtual is null)
+            {
+                return;
+            }
+
+            var itens = _loteAtual.Itens;
+            var ultimoPrincipal = -1;
+            for (var i = itens.Count - 1; i >= 0; i--)
+            {
+                if (itens[i].Titulo is not null || itens[i].Pagamento is not null)
+                {
+                    ultimoPrincipal = i;
+                    break;
+                }
+            }
+
+            for (var i = 0; i < ultimoPrincipal; i++)
+            {
+                Prontos.Enqueue(itens[i]);
+            }
+
+            for (var i = 0; i < ultimoPrincipal; i++)
+            {
+                itens.RemoveAt(0);
+            }
+        }
+
+        private void LiberarTodos()
+        {
+            if (manterItens || _loteAtual is null)
+            {
+                return;
+            }
+
+            foreach (var item in _loteAtual.Itens)
+            {
+                Prontos.Enqueue(item);
+            }
+
+            _loteAtual.Itens.Clear();
+        }
     }
 
     /// <summary>

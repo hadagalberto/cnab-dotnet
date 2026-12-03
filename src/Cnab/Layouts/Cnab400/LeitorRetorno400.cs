@@ -21,7 +21,87 @@ public static class LeitorRetorno400
     public static Retorno400 Ler(string conteudo, Banco? banco = null)
     {
         ArgumentNullException.ThrowIfNull(conteudo);
-        var linhas = LinhasCnab.Separar(conteudo);
+        return LerLinhas(LinhasCnab.Separar(conteudo), banco);
+    }
+
+    /// <summary>
+    /// Parseia um arquivo retorno CNAB 400 lido de um <see cref="TextReader"/>
+    /// (CRLF, LF ou CR), sem montar o arquivo inteiro numa string. Para
+    /// arquivos em disco use <see cref="CnabEncoding.AbrirLeitor(string)"/>,
+    /// que lê em Latin-1. Para não manter todos os itens em memória, use
+    /// <see cref="LerItens(TextReader, Banco?)"/>.
+    /// </summary>
+    /// <param name="leitor">Leitor do arquivo; não é fechado.</param>
+    /// <param name="banco">Banco esperado; quando informado, confere o cabeçalho.</param>
+    /// <returns>Arquivo parseado.</returns>
+    public static Retorno400 Ler(TextReader leitor, Banco? banco = null)
+    {
+        ArgumentNullException.ThrowIfNull(leitor);
+        var linhas = new List<string>();
+        while (leitor.ReadLine() is { } linha)
+        {
+            linhas.Add(linha);
+        }
+
+        return LerLinhas(linhas, banco);
+    }
+
+    /// <summary>
+    /// Lê os itens (detalhes) um a um, sem guardar as linhas já lidas: cada
+    /// item é devolvido assim que a linha seguinte confirma que ele não é o
+    /// trailer. Valida o header antes do primeiro item e o trailer depois do
+    /// último, com as mesmas regras de <see cref="Ler(string, Banco?)"/>; um
+    /// erro aparece quando a linha com problema é alcançada, depois dos itens
+    /// anteriores já terem sido devolvidos.
+    /// </summary>
+    /// <param name="leitor">Leitor do arquivo; não é fechado.</param>
+    /// <param name="banco">Banco esperado; quando informado, confere o cabeçalho.</param>
+    /// <returns>Itens na ordem do arquivo.</returns>
+    public static IEnumerable<ItemRetorno400> LerItens(TextReader leitor, Banco? banco = null)
+    {
+        ArgumentNullException.ThrowIfNull(leitor);
+        return Iterar(leitor, banco);
+    }
+
+    private static IEnumerable<ItemRetorno400> Iterar(TextReader leitor, Banco? banco)
+    {
+        var primeira = leitor.ReadLine();
+        var segunda = primeira is null ? null : leitor.ReadLine();
+        var terceira = segunda is null ? null : leitor.ReadLine();
+        if (terceira is null)
+        {
+            throw new CampoCnabException("Arquivo retorno CNAB 400 incompleto: esperado header, detalhe e trailer.");
+        }
+
+        ValidarTamanho(primeira!, 1);
+        var emissor = banco ?? DetectarBanco(primeira!);
+        _ = LerCabecalho(primeira!, emissor);
+
+        // "anterior" só vira item quando há uma linha depois dela: a última
+        // linha do arquivo é o trailer.
+        var anterior = segunda!;
+        var numeroAnterior = 2;
+        var atual = terceira;
+        while (atual is not null)
+        {
+            ValidarTamanho(anterior, numeroAnterior);
+            var tipo = TipoRegistro(anterior, numeroAnterior);
+            if (tipo is Codigos400.Detalhe or Codigos400.Mensagem)
+            {
+                yield return LerDetalhe(anterior, emissor, numeroAnterior);
+            }
+
+            anterior = atual;
+            numeroAnterior++;
+            atual = leitor.ReadLine();
+        }
+
+        ValidarTamanho(anterior, numeroAnterior);
+        _ = LerTrailer(anterior, emissor);
+    }
+
+    private static Retorno400 LerLinhas(IReadOnlyList<string> linhas, Banco? banco)
+    {
         if (linhas.Count < 3)
         {
             throw new CampoCnabException("Arquivo retorno CNAB 400 incompleto: esperado header, detalhe e trailer.");
@@ -76,14 +156,19 @@ public static class LeitorRetorno400
     {
         for (var i = 0; i < linhas.Count; i++)
         {
-            if (linhas[i].Length != Codigos400.TamanhoRegistro)
-            {
-                throw new TamanhoRegistroException(
-                    "Linha de retorno CNAB 400 com tamanho incorreto",
-                    Codigos400.TamanhoRegistro,
-                    linhas[i].Length,
-                    i + 1);
-            }
+            ValidarTamanho(linhas[i], i + 1);
+        }
+    }
+
+    private static void ValidarTamanho(string linha, int numeroLinha)
+    {
+        if (linha.Length != Codigos400.TamanhoRegistro)
+        {
+            throw new TamanhoRegistroException(
+                "Linha de retorno CNAB 400 com tamanho incorreto",
+                Codigos400.TamanhoRegistro,
+                linha.Length,
+                numeroLinha);
         }
     }
 
@@ -278,22 +363,38 @@ public static class LeitorRetorno400
 
     private static IReadOnlyList<OcorrenciaRetorno> InterpretarMotivos(string conteudo, Banco banco)
     {
-        var motivos = new List<OcorrenciaRetorno>();
+        // Sem alocação quando não há motivo (o caso comum): os pares são
+        // examinados como spans e só viram string quando são um código.
+        List<OcorrenciaRetorno>? motivos = null;
         for (var i = 0; i + 1 < conteudo.Length; i += 2)
         {
-            var codigo = conteudo.Substring(i, 2).Trim();
-            if (codigo.Length == 0 || codigo == "00" || !codigo.All(char.IsLetterOrDigit))
+            var par = conteudo.AsSpan(i, 2).Trim();
+            if (par.Length == 0 || par.SequenceEqual("00") || !TodosLetraOuDigito(par))
             {
                 continue;
             }
 
-            motivos.Add(new OcorrenciaRetorno(
+            var codigo = par.ToString();
+            (motivos ??= []).Add(new OcorrenciaRetorno(
                 codigo,
                 TabelasOcorrencias400.ObterMotivo(banco, codigo),
                 FamiliaOcorrencia.Rejeicao));
         }
 
-        return motivos;
+        return motivos is null ? [] : motivos;
+    }
+
+    private static bool TodosLetraOuDigito(ReadOnlySpan<char> texto)
+    {
+        foreach (var c in texto)
+        {
+            if (!char.IsLetterOrDigit(c))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static DateOnly? DataAnsi(string valor) =>

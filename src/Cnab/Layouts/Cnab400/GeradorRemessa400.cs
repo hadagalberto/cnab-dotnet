@@ -20,6 +20,22 @@ public static class GeradorRemessa400
     public static string Gerar(Remessa400 remessa) =>
         EscritorDeArquivo.Montar(GerarLinhas(remessa), remessa.OpcoesArquivo);
 
+    /// <summary>
+    /// Gera o arquivo direto num <see cref="TextWriter"/>, sem montar o
+    /// conteúdo inteiro numa string. As linhas são validadas e geradas antes
+    /// da primeira escrita, então um erro de validação não deixa arquivo pela
+    /// metade. Para gravar em disco use
+    /// <see cref="CnabEncoding.AbrirEscritor(string)"/> (Latin-1).
+    /// </summary>
+    /// <param name="remessa">Dados da remessa.</param>
+    /// <param name="destino">Escritor de destino; não é fechado.</param>
+    public static void Gerar(Remessa400 remessa, TextWriter destino)
+    {
+        ArgumentNullException.ThrowIfNull(remessa);
+        ArgumentNullException.ThrowIfNull(destino);
+        EscritorDeArquivo.Escrever(GerarLinhas(remessa), destino, remessa.OpcoesArquivo);
+    }
+
     /// <summary>Gera as linhas de 400 posições, sem delimitadores.</summary>
     /// <param name="remessa">Dados da remessa.</param>
     /// <returns>Linhas na ordem header, títulos, trailer.</returns>

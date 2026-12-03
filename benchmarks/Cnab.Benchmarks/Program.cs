@@ -1,6 +1,8 @@
+using System.Globalization;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
 using Cnab.Arquivo;
+using Cnab.Layouts.Cnab400;
 
 namespace Cnab.Benchmarks;
 
@@ -167,11 +169,80 @@ public class ParseUmMilhao
     }
 }
 
+/// <summary>
+/// Plano de melhorias 2026-12, item 9: o leitor de retorno real, não um
+/// registro sintético. Lê 999.999 linhas (o máximo do sequencial de 6
+/// posições) de um retorno Itaú CNAB 400 gerado sob demanda a partir das
+/// linhas de <c>tests/Cnab.Tests/Golden/341_cobranca_400.ret</c>, com
+/// <see cref="LeitorRetorno400.LerItens"/>.
+/// </summary>
+[MemoryDiagnoser]
+public class LeitorRetornoReal
+{
+    private const int Detalhes = 999_997;
+
+    private const string Header =
+            "02RETORNO01COBRANCA                           EMPRESA TESTE LTDA            341BANCO ITAU SA  201126"
+            + "01600BPI00001211126                                                                                 "
+            + "                                                                                                    "
+            + "                                                                                              000001";
+
+    private const string Detalhe =
+            "10200000000000191005700123457        NF000001                 98712345            109987123451      "
+            + "       I06201126NF000001  98712345            2012260000000150050341     010000000000250            "
+            + "              0000000000010             000000000007500000001500500000000000125                21112"
+            + "6                                                                            03               000002";
+
+    private const string Trailer =
+            "9201341          0000000100000000150050                                                             "
+            + "                                                                                                    "
+            + "                                                                                                    "
+            + "                                                                                              000003";
+
+    /// <summary>Lê o retorno inteiro item a item e devolve a soma dos valores.</summary>
+    /// <returns>Soma dos valores dos títulos.</returns>
+    [Benchmark]
+    public decimal LeitorRetorno400_1M()
+    {
+        using var leitor = new RetornoSintetico(Detalhes);
+        decimal soma = 0;
+        foreach (var item in LeitorRetorno400.LerItens(leitor))
+        {
+            soma += item.Valores?.ValorTitulo ?? 0;
+        }
+
+        return soma;
+    }
+
+    private sealed class RetornoSintetico(int detalhes) : TextReader
+    {
+        private int _proxima;
+
+        public override string? ReadLine()
+        {
+            var indice = _proxima++;
+            if (indice == 0)
+            {
+                return Header;
+            }
+
+            return indice <= detalhes + 1 ? Numerar(indice <= detalhes ? Detalhe : Trailer, indice + 1) : null;
+        }
+
+        private static string Numerar(string modelo, int sequencial) =>
+            string.Create(400, (modelo, sequencial), static (destino, estado) =>
+            {
+                estado.modelo.AsSpan(0, 394).CopyTo(destino);
+                estado.sequencial.TryFormat(destino[394..], out _, "000000", CultureInfo.InvariantCulture);
+            });
+    }
+}
+
 /// <summary>Ponto de entrada do projeto de benchmarks.</summary>
 public static class Program
 {
     /// <summary>Executa o BenchmarkDotNet com os benchmarks do projeto.</summary>
     /// <param name="args">Argumentos de linha de comando repassados ao BenchmarkDotNet.</param>
     public static void Main(string[] args) =>
-        BenchmarkRunner.Run([typeof(MotorDeRegistros), typeof(ParseUmMilhao)], args: args);
+        BenchmarkRunner.Run([typeof(MotorDeRegistros), typeof(ParseUmMilhao), typeof(LeitorRetornoReal)], args: args);
 }
