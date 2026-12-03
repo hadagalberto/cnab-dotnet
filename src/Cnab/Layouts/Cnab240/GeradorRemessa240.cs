@@ -1102,6 +1102,26 @@ public static class GeradorRemessa240
         }
     }
 
+    /// <summary>
+    /// G038 (posições 9-13): o sequencial do registro de detalhe no lote tem
+    /// 5 dígitos, então um lote comporta no máximo 99999 segmentos de detalhe.
+    /// Validado antes da escrita para não falhar no meio do arquivo.
+    /// </summary>
+    private static void ValidarLimiteDoLote(int numeroLote, long detalhes, string itens)
+    {
+        if (detalhes > LimiteDetalhesPorLote)
+        {
+            throw new ArgumentException(
+                $"O lote {numeroLote} teria {detalhes} registros de detalhe; o sequencial do registro no lote "
+                    + $"(G038, posições 9-13) comporta no máximo {LimiteDetalhesPorLote}. "
+                    + $"Distribua os {itens} em mais lotes.",
+                "remessa");
+        }
+    }
+
+    /// <summary>Máximo de segmentos de detalhe por lote (G038, 5 dígitos).</summary>
+    internal const int LimiteDetalhesPorLote = 99_999;
+
     private static void Validar(Remessa240 remessa)
     {
         if (remessa.NumeroSequencialArquivo is < 0 or > 999999)
@@ -1123,12 +1143,34 @@ public static class GeradorRemessa240
             ExigirDigitos(remessa.VariacaoCarteiraBb, 3, 3, nameof(Remessa240.VariacaoCarteiraBb));
         }
 
+        var registrosNoArquivo = 2L; // header e trailer de arquivo
         foreach (var lote in remessa.LotesCobranca)
         {
             if (lote.Titulos.Count == 0)
             {
                 throw new InvalidOperationException("Lote de cobrança sem títulos.");
             }
+
+            var detalhes = lote.Titulos.Sum(t => CalculadoraDeTotais.ExigeSegmentoR(t) ? 3L : 2L);
+            ValidarLimiteDoLote(lote.Numero, detalhes, "títulos");
+            registrosNoArquivo += detalhes + 2;
+        }
+
+        foreach (var lote in remessa.LotesPagamento)
+        {
+            var detalhes = lote.Pagamentos.Sum(p => (long)CalculadoraDeTotais.SegmentosDoPagamento(p));
+            ValidarLimiteDoLote(lote.Numero, detalhes, "lançamentos");
+            registrosNoArquivo += detalhes + 2;
+        }
+
+        // G056 (trailer de arquivo 24-29): quantidade de registros do arquivo
+        // com 6 dígitos.
+        if (registrosNoArquivo > 999_999)
+        {
+            throw new ArgumentException(
+                $"A remessa teria {registrosNoArquivo} registros; o trailer de arquivo (G056, posições 24-29) "
+                    + "comporta no máximo 999999. Divida os lotes em mais arquivos.",
+                nameof(remessa));
         }
 
         foreach (var lote in remessa.LotesPagamento)

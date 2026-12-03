@@ -310,4 +310,41 @@ public class Cnab240RemessaTests
                 },
             ],
         };
+
+    // Plano de melhorias 2026-12, item 10. FEBRABAN V10.9, G038: o sequencial
+    // do registro no lote (posições 9-13) tem 5 dígitos, logo um lote comporta
+    // no máximo 99999 segmentos de detalhe. 50000 títulos sem multa geram
+    // P + Q = 100000 detalhes. Antes, a geração falhava no meio da escrita com
+    // "Valor com 6 dígito(s) não cabe no campo de 5 posição(ões)".
+    [Fact]
+    public void LoteAcimaDoLimite_MensagemClara()
+    {
+        var remessa = Cnab240Fixtures.RemessaCobranca(Bancos.BancoDoBrasil);
+        var titulo = remessa.LotesCobranca[0].Titulos[0];
+        remessa = remessa with
+        {
+            LotesCobranca = [remessa.LotesCobranca[0] with { Titulos = Enumerable.Repeat(titulo, 50_000).ToList() }],
+        };
+
+        var erro = Assert.Throws<ArgumentException>(() => GeradorRemessa240.GerarLinhas(remessa));
+        Assert.Contains("99999", erro.Message, StringComparison.Ordinal);
+        Assert.Contains("100000", erro.Message, StringComparison.Ordinal);
+        Assert.Contains("lotes", erro.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LoteNoLimite_GeraSequencial99998()
+    {
+        // 49999 títulos × (P + Q) = 99998 detalhes: cabe no lote.
+        var remessa = Cnab240Fixtures.RemessaCobranca(Bancos.BancoDoBrasil);
+        var titulo = remessa.LotesCobranca[0].Titulos[0];
+        remessa = remessa with
+        {
+            LotesCobranca = [remessa.LotesCobranca[0] with { Titulos = Enumerable.Repeat(titulo, 49_999).ToList() }],
+        };
+
+        var linhas = GeradorRemessa240.GerarLinhas(remessa);
+        Assert.Equal("99998", linhas[^3].Substring(8, 5));
+        Assert.Equal("100000", linhas[^2].Substring(17, 6)); // G057: 99998 + header + trailer
+    }
 }

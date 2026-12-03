@@ -393,6 +393,16 @@ public static class GeradorRemessa400
             throw new ArgumentException("A remessa CNAB 400 precisa de pelo menos um título.", nameof(remessa));
         }
 
+        // Sequencial do registro (posições 395-400) com 6 dígitos: header +
+        // pelo menos um detalhe por título + trailer precisam caber em 999999.
+        if (remessa.Titulos.Count + 2L > 999_999)
+        {
+            throw new ArgumentException(
+                $"A remessa teria pelo menos {remessa.Titulos.Count + 2L} registros; o sequencial do registro "
+                    + "(posições 395-400) comporta no máximo 999999. Divida os títulos em mais arquivos.",
+                nameof(remessa));
+        }
+
         remessa.Cedente.Conta.Validar();
 
         if (remessa.Banco.Codigo == 237 && remessa.CondicaoEmissaoBradesco is not (1 or 2))

@@ -239,4 +239,16 @@ public class Cnab400RemessaTests
         };
         return remessa with { Titulos = [titulo] };
     }
+
+    // Plano de melhorias 2026-12, item 10: o sequencial do registro (395-400)
+    // tem 6 dígitos; header + 999998 títulos + trailer já passam de 999999.
+    [Fact]
+    public void RemessaAcimaDoLimiteDeRegistros_MensagemClara()
+    {
+        var remessa = Milestone3Fixtures.Remessa400(Bancos.Itau);
+        remessa = remessa with { Titulos = Enumerable.Repeat(remessa.Titulos[0], 999_998).ToList() };
+
+        var erro = Assert.Throws<ArgumentException>(() => GeradorRemessa400.GerarLinhas(remessa));
+        Assert.Contains("999999", erro.Message, StringComparison.Ordinal);
+    }
 }
