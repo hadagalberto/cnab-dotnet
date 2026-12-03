@@ -7,6 +7,13 @@
          it would hurt the API). -->
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <Description>Biblioteca Cnab.NET: geração e leitura de arquivos CNAB (240/400), cobrança e pagamentos.</Description>
+    <PackageId>Cnab</PackageId>
+    <IsPackable>true</IsPackable>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 
 </Project>

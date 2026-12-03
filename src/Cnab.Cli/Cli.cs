@@ -47,6 +47,17 @@ public sealed record ResultadoCli
 /// <summary>Ponto de entrada lógico da ferramenta <c>cnab</c>.</summary>
 public static class Cli
 {
+    /// <summary>
+    /// Versão do pacote (VersionPrefix em Directory.Build.props), sem o
+    /// sufixo de commit que o Source Link acrescenta à versão informativa.
+    /// </summary>
+    public static string Versao { get; } =
+        (typeof(Cli).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion ?? "0.0.0")
+        .Split('+')[0];
+
     /// <summary>Texto de ajuda geral.</summary>
     public const string UsoGeral = """
         Uso: cnab <comando> [opções]
@@ -84,7 +95,7 @@ public static class Cli
 
         if (args[0] == "--version")
         {
-            return ResultadoCli.Ok("cnab 4.0.0" + Environment.NewLine);
+            return ResultadoCli.Ok("cnab " + Versao + Environment.NewLine);
         }
 
         var comando = args[0].ToLowerInvariant();

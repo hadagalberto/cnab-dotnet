@@ -48,5 +48,16 @@ jobs:
           dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- inspect tests/Cnab.Tests/Golden/341_cobranca_400.rem --bank 341
           dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- generate examples/titulos.json --bank 237 --layout 400 --output "$RUNNER_TEMP/remessa.rem"
 
+      # Pacotes só como artefato local: nada é publicado (sem push, sem tag).
+      - name: Pack and check packages (ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          dotnet pack Cnab.slnx -c Release --no-build -o artifacts
+          sh scripts/verificar-pacote.sh artifacts
+
+      - name: Consumer example from the local package (ubuntu)
+        if: runner.os == 'Linux'
+        run: dotnet run --project examples/Consumer -c Release
+
       - name: Lint (dotnet format)
         run: dotnet format Cnab.slnx --verify-no-changes --no-restore

@@ -35,6 +35,25 @@ dotnet test tests/Cnab.Tests -c Release           # xUnit + FsCheck + Verify
 dotnet format Cnab.slnx --verify-no-changes       # lint
 ```
 
+## Installation
+
+No package has been published to NuGet yet. Today, install from source:
+
+```bash
+git clone https://github.com/hadagalberto/cnab-dotnet.git
+cd cnab-dotnet
+dotnet pack src/Cnab -c Release -o ./artifacts      # builds Cnab.0.1.0.nupkg (+ .snupkg)
+
+# in your project:
+dotnet add package Cnab --version 0.1.0 --source /path/to/cnab-dotnet/artifacts
+```
+
+A project reference also works
+(`dotnet add reference /path/to/cnab-dotnet/src/Cnab/Cnab.csproj`).
+[examples/Consumer](examples/Consumer) is a project that consumes the local
+package; CI runs it on every push after `dotnet pack`. Once the package is
+published, `dotnet add package Cnab` will be enough.
+
 ## Library: generate a CNAB 400 remessa
 
 Complete example (compiles with a reference to `Cnab`):
@@ -182,4 +201,5 @@ which measures parsing 1,000,000 240-position records directly.
 
 ## License
 
-MIT — [LICENSE](LICENSE). The project does not publish NuGet packages.
+MIT — [LICENSE](LICENSE). The `Cnab` and `Cnab.Cli` packages (version 0.1.0)
+are built by CI as local artifacts only; nothing is published to NuGet.

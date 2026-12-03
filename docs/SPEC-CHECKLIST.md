@@ -60,7 +60,7 @@ acrescentada antes de marcar `OK`.
 | 26 | CI GitHub Actions ubuntu/windows/macos | OK | `.github/workflows/ci.yml` com matrix `ubuntu-latest, windows-latest, macos-latest` e setup .NET 8+10. |
 | 27 | CI executa **os mesmos** comandos de build/lint/test executados na auditoria | OK | CI: `dotnet build Cnab.slnx -c Release --no-restore`, `dotnet test tests/Cnab.Tests/Cnab.Tests.csproj -c Release --no-build`, `dotnet format Cnab.slnx --verify-no-changes --no-restore`, mais smoke dos 4 comandos da CLI; auditoria executou os mesmos comandos localmente (build/test/format, todos com saída limpa). |
 | 28 | Pacote `Cnab` (core) | OK | `src/Cnab/Cnab.csproj`, `IsPackable=false` (não publicar). |
-| 29 | Pacote `Cnab.Cli` como dotnet tool `cnab` | OK | `PackAsTool=true`, `ToolCommandName=cnab`; `dotnet pack` + `dotnet tool install --tool-path ...` executados, `cnab --version` → `cnab 4.0.0`, `cnab --help` imprime o uso. |
+| 29 | Pacote `Cnab.Cli` como dotnet tool `cnab` | OK | `PackAsTool=true`, `ToolCommandName=cnab`; `dotnet pack` + `dotnet tool install --tool-path ...` executados, `cnab --version` → `cnab 0.1.0` (versão única, plano 2026-12 item 7), `cnab --help` imprime o uso. |
 | 30 | README.md (pt-BR) + README.en.md, CHANGELOG, CONTRIBUTING, LICENSE | OK | Todos presentes; exemplos dos READMEs executados por `ReadmeExamplesTests` (2 testes) e os 4 comandos de CLI do README executados de fato (item 51). |
 | 31 | Não publicar no NuGet | OK | Nenhum `dotnet nuget push`/`gh`/`git push` executado; `IsPackable=false` no core; pacote da CLI apenas local. |
 

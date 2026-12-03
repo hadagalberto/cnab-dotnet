@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Consome o pacote Cnab gerado localmente por `dotnet pack` (pasta
+    artifacts/ na raiz do repositório), como um usuário faria com o pacote
+    publicado. Não faz parte de Cnab.slnx: rode depois do pack, como no CI.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Cnab" Version="$(VersionPrefix)" />
+  </ItemGroup>
+
+</Project>

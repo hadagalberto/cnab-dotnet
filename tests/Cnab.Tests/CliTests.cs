@@ -39,6 +39,17 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public void Versao_UsaAVersaoUnicaDoRepositorio()
+    {
+        // Plano de melhorias 2026-12, item 7: uma só versão (VersionPrefix
+        // 0.1.0 em Directory.Build.props) para biblioteca e CLI; antes a CLI
+        // dizia "4.0.0" sem nenhum pacote publicado.
+        var resultado = Cli.Executar(["--version"]);
+        Assert.Equal(0, resultado.CodigoSaida);
+        Assert.Equal("cnab 0.1.0" + Environment.NewLine, resultado.Texto);
+    }
+
+    [Fact]
     public void ComandoDesconhecido_EhErroDeUso()
     {
         var resultado = Cli.Executar(["inventar", "arquivo.rem"]);
