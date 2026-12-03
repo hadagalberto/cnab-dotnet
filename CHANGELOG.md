@@ -7,6 +7,53 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Adicionado (plano de melhorias 2026-12)
+
+- Remessa CNAB 400 do Banco do Brasil, convênio de 7 dígitos (manual CBR641,
+  março/2018): registros 0, 7, 5 (multa) e 9, com validação de convênio,
+  variação, carteira, nosso número, protesto e sacador/avalista pelas notas do
+  manual. `Remessa400.ConvenioBb`, `ConvenioLiderBb` e `VariacaoCarteiraBb`.
+- Retorno de pagamentos CNAB 240 tipado: `ItemRetorno240.Pagamento` para os
+  segmentos A, J, O e Z (valor e data reais, autenticação, ocorrências G059).
+- API de streaming: `LeitorRetorno400/240.Ler(TextReader)` e
+  `LerItens(TextReader)`, `GeradorRemessa400/240.Gerar(remessa, TextWriter)`
+  e `CnabEncoding` (Latin-1, BOM UTF-8 descartado).
+- Pacote `Cnab` empacotável (metadados, Source Link, `.snupkg`), versão única
+  0.1.0; o CI empacota, confere os pacotes e compila `examples/Consumer`. Nada
+  é publicado.
+- Projeto de testes `tests/Cnab.CrossCheck.Tests`: verificação cruzada com o
+  BoletoNetCore 3.0.1.562 em 240 e 400.
+- CLI `generate`: juros, multa, desconto, abatimento, protesto,
+  sacador/avalista, instruções, `dadosCooperativa`, `carteiraBb` e
+  `variacaoCarteiraBb`; gravação atômica de `--output` e opção `--force`;
+  `inspect` reconhece a remessa BB 400.
+- README: matriz de suporte por banco e layout, com o teste de cada célula em
+  `docs/layouts.md`, e seção Roadmap.
+
+### Corrigido (plano de melhorias 2026-12)
+
+- CNAB 400: CPF/CNPJ do pagador numérico com zeros à esquerda (Itaú, Bradesco,
+  Sicredi, Inter); juros percentuais convertidos em valor diário (Itaú,
+  Bradesco) e códigos próprios do Inter; Bradesco condição de emissão 2.
+- CNAB 400 Itaú: espécie pela nota 10 do manual (nota promissória saía 03,
+  nota de seguro). Sicredi 400: DV do nosso número calculado, não zero à
+  esquerda.
+- CNAB 240 BB: bloco do convênio nos headers no formato do BB e código da
+  carteira no segmento P por tabela do banco, não pelo último dígito.
+- CNAB 240: espécie do segmento P pela tabela C015 (DMI = 03) ou do banco;
+  complementos do segmento P do Itaú.
+- Retorno 240: segmento T próprio do Santander (H7815) e do Itaú.
+- Retorno de pagamentos 240: ocorrências pela G059 completa, não pela C044
+  de cobrança ("02" é cancelamento, não entrada confirmada).
+- Limites de registros por lote (99.999) e por arquivo (999.999) validados
+  antes de escrever; `CalculadoraDeTotais.QuantidadeRegistros` igual ao
+  trailer do lote.
+- CLI `generate` lê o JSON como UTF-8.
+- Citações: manual CNAB 400 do Inter é a V2.2 (26/08/2024), não "V9"; as
+  Particularidades BB CNAB 240 citadas são de novembro/2026.
+
+Detalhes, pendências e testes por item: `docs/IMPROVEMENTS-2026-12.md`.
+
 ### Corrigido (re-verificação independente 2026-11-20)
 
 - Arrecadação: DVs dos blocos da linha de 48 dígitos passam a usar módulo 10

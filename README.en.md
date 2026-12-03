@@ -2,23 +2,48 @@
 
 **Cnab.NET** is a .NET library and the `cnab` tool to generate CNAB remessa
 files and parse retorno files (CNAB 240 and CNAB 400) for Brazilian boleto
-collection and supplier payments:
+collection and supplier payments.
 
-| Bank | Code | CNAB 240 | CNAB 400 |
-| --- | --- | --- | --- |
-| Banco do Brasil | 001 | yes | — |
-| Santander | 033 | yes | — |
-| Caixa Econômica Federal | 104 | yes | — |
-| Bradesco | 237 | yes | yes |
-| Itaú | 341 | yes | yes |
-| Sicredi | 748 | yes | yes |
-| Sicoob | 756 | yes | — |
-| Banco Inter | 077 | payments | yes |
-| BTG Pactual | 208 | yes | — |
+### Support matrix
+
+Every "yes" has at least one test, listed per cell in
+[docs/layouts.md](docs/layouts.md#matriz-de-suporte-e-testes-2026-12).
+
+| Bank | Code | 240 collection remessa | 240 collection retorno | 240 payment remessa | 240 payment retorno | 400 remessa | 400 retorno |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Banco do Brasil | 001 | yes | yes | yes | yes | yes (7-digit convênio) | **no** |
+| Santander | 033 | yes | yes (H7815) | yes | not verified¹ | **no** | **no** |
+| Caixa Econômica Federal | 104 | yes | not verified² | yes | not verified¹ | **no** | **no** |
+| Bradesco | 237 | yes | yes³ | yes | not verified¹ | yes⁴ | yes⁴ |
+| Itaú | 341 | yes | yes | yes | not verified¹ | yes | yes |
+| Sicredi | 748 | yes | yes³ | yes | not verified¹ | yes⁴ | yes⁴ |
+| Sicoob | 756 | yes | not verified² | yes | not verified¹ | **no** | **no** |
+| Banco Inter | 077 | **no** | **no** | yes | yes (occurrences) | yes | yes |
+| BTG Pactual | 208 | yes | yes³ | not verified⁵ | not verified¹ | **no** | **no** |
+
+**Not supported:** CNAB 400 for Santander, Caixa and Sicoob; the Banco do
+Brasil CNAB 400 retorno; the banks Banrisul (041), Safra (422), Banco do
+Nordeste (004), Cresol (133), Daycoval (707) and Unicred/Cecred; boleto
+rendering (HTML/PDF, hybrid boleto with a Pix QR code); a `netstandard2.0`
+target. To render the boleto itself, use
+[BoletoNetCore](https://github.com/BoletoNet/BoletoNetCore). Planned work is
+in the [Roadmap](#roadmap).
+
+1. The reader reads segments A, J, O and Z at the FEBRABAN V10.9 positions
+   and interprets occurrences with table G059; only Banco do Brasil and Inter
+   files are tested.
+2. The reader applies the FEBRABAN segment T; the positions were not checked
+   against the bank's manual in this review.
+3. Tested with segment T in the FEBRABAN layout; the bank's CNAB 240 manual
+   could not be opened in this review.
+4. The Bradesco and Sicredi CNAB 400 manuals could not be downloaded in this
+   review; the common fields match BoletoNetCore (cross-check).
+5. The generator writes the lote, but no BTG payments manual is cited.
 
 This is not a toy project: no stubs, no `NotImplementedException`, no skipped
-tests. Every layout position and algorithm comes from an **official manual
-cited in code and in [docs/layouts.md](docs/layouts.md)** — nothing is invented.
+tests. Layout positions and algorithms come from **official manuals cited in
+code and in [docs/layouts.md](docs/layouts.md)**; anything that could not be
+checked against a manual is marked as such instead of guessed.
 
 ## Requirements and build
 
@@ -187,12 +212,26 @@ dotnet tool install --tool-path ./.local --add-source ./.tools Cnab.Cli
 ```
 
 `generate` accepts `--layout 240|400`, requires `--bank`, writes Latin-1 with
-CRLF (or `--lf`) and sends bytes to stdout when `--output` is omitted. The
-JSON schema is shown in [examples/titulos.json](examples/titulos.json):
-`dataGeracao`, `cedente` (name, document, agency, account and DVs) and
-`titulos` (nosso número, document, species, dates, amount, wallet and pagador
-with address). Missing or invalid fields exit with code 1; invalid arguments
-exit with code 2.
+CRLF (or `--lf`) and sends bytes to stdout when `--output` is omitted. With
+`--output`, the file is written to a temporary file first and then moved into
+place; an existing file is not replaced without `--force` (exit code 1).
+
+The input JSON follows [examples/titulos.json](examples/titulos.json):
+
+- root: `dataGeracao`, `horaGeracao`, `numeroSequencialArquivo`,
+  `numeroRemessa`, `convenio` (for BB 400, the 7-digit convênio),
+  `codigoBeneficiario`, `codigoProduto`, `carteiraBb` and `variacaoCarteiraBb`;
+- `cedente`: name, document, agency, account, DVs and `dadosCooperativa`
+  (`cooperativa`, `posto`, `codigoBeneficiario`, `codigoCliente`; Sicredi and
+  Sicoob 240 need it for the nosso número check digit);
+- `titulos[]`: nosso número, document, species, dates, amount, wallet,
+  pagador with address and, optionally, `juros` (`tipo`, `valor`,
+  `dataInicio`), `multa` (`tipo`, `valor`, `dataInicio`), `desconto`
+  (`valor`, `dataLimite`), `abatimento`, `protesto` (`tipo`, `dias`),
+  `sacadorAvalista` (`nome`, `documento`) and `instrucoes`.
+
+Missing or invalid fields exit with code 1; invalid arguments exit with
+code 2. No JSON Schema is published yet.
 
 ## Tests
 
@@ -205,6 +244,13 @@ exit with code 2.
   equal to the sums of the domain models.
 - **CLI** — valid and invalid vectors for validate, JSON parsing, inspect and
   byte-exact generation.
+- **Cross-check** — `tests/Cnab.CrossCheck.Tests` builds the same title with
+  this library and with BoletoNetCore 3.0.1.562 (test project only) and
+  compares the fields both implement, for 240 (BB, Santander, Caixa,
+  Bradesco, Itaú, Sicredi, Sicoob) and 400 (BB, Bradesco, Itaú, Sicredi).
+  Every accepted difference is listed with its reason in
+  `Comparador.Excecoes`; expected values in the tests come from the manuals,
+  not from BoletoNetCore.
 - **Performance** — `DesempenhoLeitorRealTests` reads 999,999 lines of an Itaú
   CNAB 400 retorno with the real reader (`LeitorRetorno400.LerItens`): about
   1.1 s and 2.0 KB allocated per line (net10.0, Release; the 400-character
@@ -228,6 +274,20 @@ Includes `MotorDeRegistros` (1,000 and 100,000 lines), `ParseUmMilhao`, which
 measures the record engine on 1,000,000 240-position records, and
 `LeitorRetornoReal.LeitorRetorno400_1M`, which measures the real retorno
 reader on 999,999 lines (measured: 1.06 s and 1.86 GB allocated in total).
+
+## Roadmap
+
+Not in this version, in priority order (none of this is implemented):
+
+1. Banco do Brasil CNAB 400 retorno (manual CBR643), once the official manual
+   can be checked.
+2. CNAB 400 for Santander, Caixa and Sicoob.
+3. Check the Caixa and Sicoob retorno segment T, and the per-bank payment
+   retorno, against their manuals.
+4. The banks Banrisul, Safra, Banco do Nordeste, Cresol, Daycoval and
+   Unicred/Cecred.
+5. A JSON Schema for `cnab generate` input, validated in CI.
+6. Boleto rendering (HTML/PDF, Pix QR) — use BoletoNetCore for now.
 
 ## License
 

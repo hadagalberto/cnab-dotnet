@@ -7,7 +7,8 @@ using Cnab.Modelo;
 /// Constantes do padrão CNAB 400 (cobrança). Os identificadores de registro e
 /// a largura de 400 posições são comuns aos manuais citados em
 /// <c>docs/layouts.md</c>: Itaú (janeiro/2017), Bradesco (4008.524.0121 v17),
-/// Sicredi (manual CNAB 400 v2.1) e Inter (manual CNAB 400 v9).
+/// Sicredi (manual CNAB 400 v2.1), Inter (manual CNAB 400 V2.2, 26/08/2024) e
+/// Banco do Brasil (CBR641, março/2018).
 /// </summary>
 public static class Codigos400
 {

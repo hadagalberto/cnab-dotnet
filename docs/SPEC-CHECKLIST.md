@@ -98,12 +98,13 @@ acrescentada antes de marcar `OK`.
 
 | # | Requisito | Status | Evidência executada |
 | --- | --- | --- | --- |
-| 52 | Golden remessa byte-exata para cada banco/layout implementado | OK | `GoldenFilesMilestone3Tests.Remessa240_ByteExata` com 8 bancos (001/033/104 acrescentados aqui), `Remessa400_ByteExata` com 4; 13 arquivos `.rem` comparados integralmente. |
+| 52 | Golden remessa byte-exata para cada banco/layout implementado | OK | `GoldenFilesMilestone3Tests.Remessa240_ByteExata` com 8 bancos (001/033/104 acrescentados aqui), `Remessa400_ByteExata` com 4; 13 arquivos `.rem` comparados integralmente. A remessa BB 400 (2026-12) é coberta por posições literais do manual em `Cnab400BancoDoBrasilTests`, sem golden. |
 | 53 | `parse(write(x))` byte-identical nos retornos | OK | 4 `.ret` em `Retorno400_ParseiaERoundTripByteExato` + propriedades FsCheck 240/400. |
 | 54 | Amostras de retorno cobrindo **toda** família de ocorrência | OK | `OcorrenciasFamiliaTests`: 8 famílias × 240 + 8 famílias × 400 (com os códigos corretos do manual Itaú I2) + verificação de que o enum inteiro está representado na tabela. |
 | 55 | Propriedades: comprimento exato, round-trip, totais de trailer | OK | `PropriedadesTodosLayoutsTests` (5 propriedades) + `MotorRegistroPropriedadeTests` (5) executados na suíte completa. |
 | 56 | DVs contra vetores conhecidos dos manuais | OK | `DvBancosTests`, `AlgoritmosAdicionaisTests`, `BoletoTests`, `FatorDeVencimentoTests` executados (todos com valores publicados e citados). |
-| 57 | Benchmark de 1M linhas com limite generoso | OK | `DesempenhoParseUmMilhaoTests` (60 s, soma de verificação) aprovado; `Cnab.Benchmarks.ParseUmMilhao` listado e executável. |
+| 57 | Benchmark de 1M linhas com limite generoso | OK | `DesempenhoParseUmMilhaoTests` (60 s, soma de verificação) aprovado; `Cnab.Benchmarks.ParseUmMilhao` listado e executável. Esses dois medem só o motor de registros. |
+| 57a | Leitor de retorno real em 1M linhas (plano 2026-12, item 9) | PARCIAL | `DesempenhoLeitorRealTests.Retorno400_UmMilhaoDeLinhas_ViaTextReader`: 999.999 linhas via `LeitorRetorno400.LerItens`, cerca de 1,1-1,8 s e 2,0 KB alocados por linha (limite do teste: 2.500 B). O alvo do plano, menos de 1 KB por linha, não foi atingido: a linha de 400 posições já ocupa 824 B como string .NET. `Cnab.Benchmarks.LeitorRetornoReal.LeitorRetorno400_1M`: 1,06 s e 1,86 GB alocados no total. |
 | 58 | Restrições finais: nunca publicar, commit local, ficar dentro do repositório | OK | Nenhum comando de publicação executado; todo o trabalho foi feito em `E:\source\source\repos\oss\cnab-dotnet`; artefatos temporários criados apenas em `%TEMP%` e removidos. |
 
 ## 7. Hostile user — bugs encontrados e corrigidos

@@ -140,7 +140,7 @@ public sealed record PerfilBanco240
     /// <summary>Perfil do Banco do Brasil (001).</summary>
     public static PerfilBanco240 BancoDoBrasil { get; } = new(Bancos.BancoDoBrasil, "BANCO DO BRASIL S.A.")
     {
-        // "Particularidades BB — Leiaute CNAB 240" (junho/2026): versão padrão
+        // "Particularidades BB — Leiaute CNAB 240" (novembro/2026): versão padrão
         // do arquivo 083 (aceita 084) e do lote 042; o BB não trata DV ag/conta.
         VersaoLayoutArquivo = 83,
         VersaoLayoutLoteCobranca = 42,

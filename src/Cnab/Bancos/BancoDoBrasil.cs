@@ -315,7 +315,7 @@ public static class BancoDoBrasil
 /// <summary>
 /// Regras do Banco Inter (077).
 /// <para>Fonte oficial: Inter, <c>Manual CNAB400 – Emissão de boletos de
-/// cobrança</c> (V9, 06/07/2026), seções 7.1.3 (campo livre), 7.3 (DV do
+/// cobrança</c> (V2.2, 26/08/2024), seções 7.1.3 (campo livre), 7.3 (DV do
 /// nosso número) e 13 (carteiras 110, 112 e 121):
 /// https://s3.sa-east-1.amazonaws.com/static.bancointer.com.br/openbanking/cnab/manual/manual.pdf
 /// </para>

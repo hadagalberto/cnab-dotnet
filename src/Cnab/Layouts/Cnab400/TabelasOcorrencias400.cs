@@ -6,7 +6,7 @@ using Cnab.Modelo;
 /// <summary>
 /// Tabelas de ocorrências e de motivos de rejeição do CNAB 400. Cada tabela
 /// foi extraída do manual oficial correspondente (Itaú janeiro/2017,
-/// Bradesco 4008.524.0121 v17, Sicredi v2.1 e Inter v9), citado em
+/// Bradesco 4008.524.0121 v17, Sicredi v2.1 e Inter V2.2), citado em
 /// <c>docs/layouts.md</c>. Códigos ausentes das fontes públicas não são
 /// inventados: uma ocorrência não catalogada gera exceção explícita.
 /// </summary>

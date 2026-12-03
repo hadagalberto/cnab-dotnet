@@ -75,7 +75,7 @@ fornecido pelo banco. Nenhuma regra foi inventada.
 | --- | --- | --- | --- |
 | FEBRABAN, Comunicado **FB-009/2023** (reproduzido em manuais oficiais de banco) | 2023 | https://www.banpara.b.br/PortalImagens/2tdgh54u/manual-de-procedimento-de-impressao-de-boletos-por-terceiros-cobranca-banpara-v1-2.pdf (Banpara, *Manual de Procedimento de Impressão de Boletos por Terceiros – Cobrança Registrada v1.2*, Anexos 02 e 03) | Fator 9999 em 21/02/2025; 1000 em 22/02/2025; 1667 em 21/12/2026; 4789 em 09/07/2035; 9999 em 13/10/2049. O Anexo 03 expressa a nova data-base como 29/05/2022 (29/05/2022 + 1000 dias = 22/02/2025). |
 | BB, *Especificações Técnicas para Confecção de Boleto de Pagamento do Banco do Brasil* (Doc5175Bloqueto) | maio/2019 | https://www.bb.com.br/docs/pub/emp/empl/dwn/Doc5175Bloqueto.pdf (espelho consultado: https://boletobancario-codigodebarras.com/docs/Doc5175Bloqueto.pdf) | Anexos VII/IX (campo livre por convênio 4/6/7) e **Anexo XI**: DV do nosso número/prefixo da agência/código do beneficiário por módulo 11 com pesos **9 a 2 da direita para a esquerda**; resto 1-9 → DV = resto, resto 10 → "X", resto 0 → 0. Vetor resolvido: 05009401448 → DV 1. |
-| Inter, *Manual CNAB400 – Emissão de boletos de cobrança* | V9 (06/07/2026) | https://s3.sa-east-1.amazonaws.com/static.bancointer.com.br/openbanking/cnab/manual/manual.pdf | Seção 7.1.3: campo livre = agência(4)+carteira(3)+nº operação(7)+NN(11). Seção 7.3: DV do NN = módulo 10 sobre agência(4)+carteira(3)+NN(10); vetor 0001/110/0004309540 → DV 1. Carteiras 110 (cliente numera), 112/121 (banco numera). |
+| Inter, *Manual CNAB400 – Emissão de boletos de cobrança* | V2.2 (26/08/2024; versão servida nesta URL em 2026-12-03 — a citação anterior "V9 (06/07/2026)" não foi encontrada) | https://s3.sa-east-1.amazonaws.com/static.bancointer.com.br/openbanking/cnab/manual/manual.pdf | Seção 7.1.3: campo livre = agência(4)+carteira(3)+nº operação(7)+NN(11). Seção 7.3: DV do NN = módulo 10 sobre agência(4)+carteira(3)+NN(10); vetor 0001/110/0004309540 → DV 1. Carteiras 110 (cliente numera), 112/121 (banco numera). |
 | BTG Pactual, portal do desenvolvedor — *Cobrança* | atual | https://developers.empresas.btgpactual.com/docs/cobran%C3%A7a | Campo livre = agência(4)+carteira(2)+NN(11, sem DV)+conta(7)+zero fixo; tabela do fator com reinício em 22/02/2025. |
 
 ## Fator de vencimento — tabelas publicadas usadas nos testes
@@ -122,7 +122,7 @@ pública, ela não foi codificada e o fato está registrado ao final desta seç�
 | F1 | FEBRABAN, *Intercâmbio de Informações entre Bancos e Empresas — Padrão FEBRABAN 240 Posições* | V10.9 (14/10/2021) | https://cmsarquivos.febraban.org.br/Arquivos/documentos/PDF/Layout%20padrao%20CNAB240%20V%2010%2009%20-%2014_10_21.pdf | Header/trailer de arquivo e lote; segmentos P, Q, R, T, U (cobrança); A, B, J, J-52, O (pagamentos); tabelas C004/C044/C047/G059 |
 | F2 | FEBRABAN, mesmo título | V10.10 (30/08/2022) | https://cmsarquivos.febraban.org.br/Arquivos/documentos/PDF/Layout%20padrao%20CNAB240%20V%2010%2010%20-%2030_08_2022_2.pdf | Conferência das tabelas de cobrança (idênticas à V10.9) |
 | F3 | FEBRABAN, mesmo título | V10.11 (31/07/2023) | https://cmsarquivos.febraban.org.br/Arquivos/documentos/PDF/Layout%20padrao%20CNAB240%20V%2010%2011%20-%2031_07_2023.pdf | Tabelas de pagamentos (seções 3.1.2–3.1.4) e domínios G025/G028/G029/G060/G100–G102 |
-| B1 | Banco do Brasil, *Particularidades BB — Leiaute CNAB 240* | junho/2026 | https://www.bb.com.br/docs/pub/emp/empl/dwn/CNAB240SegPQRSTY.pdf | Convênio composto, versões 083/042, DV ag/conta em branco, campos 20.3Q/21.3Q/22.3Q, Anexo 01, códigos de movimento |
+| B1 | Banco do Brasil, *Particularidades BB — Leiaute CNAB 240* | novembro/2026 (capa do PDF baixado em 2026-12-03; antes citado como junho/2026) | https://www.bb.com.br/docs/pub/emp/empl/dwn/CNAB240SegPQRSTY.pdf | Convênio composto, versões 083/042, DV ag/conta em branco, campos 20.3Q/21.3Q/22.3Q, Anexo 01, códigos de movimento |
 | B2 | Banco do Brasil, *Particularidades BB — CNAB240 — Arquivo de Pagamentos* | junho/2026 | https://www.bb.com.br/docs/portal/disem/PgtVer03BB.pdf | Convênio `0126`, ocorrências 231-240 = zeros na remessa, B com `BRL`, J/O |
 | C1 | CAIXA, *Manual de Leiaute de Arquivo Eletrônico CNAB 240 (Cobrança)* | 67.118 v031 | https://www.caixa.gov.br/Downloads/cobranca-caixa/Manual_de_Leiaute_de_Arquivo_Eletronico_CNAB_240.pdf | Convênio 33-52 = zeros, código do beneficiário 59-65/34-40/24-30, nosso número 43-57, C047-A |
 | C2 | CAIXA, *Manual Operacional — Pagamento de Salários, Fornecedores e Autopagamento* | 37.270 v036 | https://caixa.gov.br/Downloads/pagamentos-de-salarios-fornecedores-e-auto-pagamento/Leiaute_CNAB240_Pagamentos_e_Debito_Automatico.pdf | Conta com operação (59-62) + conta (63-70), versão de lote 041 |
@@ -305,6 +305,9 @@ para diagnóstico, ela usa os mesmos atributos `CampoCnab` do motor —
 
 ### Cobertura efetiva por banco/layout
 
+> Tabela do marco 4, mantida como histórico. A cobertura atual, com o teste de
+> cada célula, está em [Matriz de suporte e testes (2026-12)](#matriz-de-suporte-e-testes-2026-12).
+
 | Banco | Código | CNAB 240 cobrança | CNAB 240 pagamento | CNAB 400 cobrança |
 | --- | --- | --- | --- | --- |
 | Banco do Brasil | 001 | remessa + retorno (B1/B2/VE1) | remessa (B2) | — |
@@ -360,8 +363,8 @@ para diagnóstico, ela usa os mesmos atributos `CampoCnab` do motor —
 
 ### Propriedades e desempenho
 
-`PropriedadesTodosLayoutsTests` cobre os nove bancos CNAB 240 e os quatro
-CNAB 400 com geradores FsCheck: toda linha escrita tem o comprimento exato,
+`PropriedadesTodosLayoutsTests` cobre os nove bancos CNAB 240 e os cinco
+bancos com remessa CNAB 400 (quatro com retorno) com geradores FsCheck: toda linha escrita tem o comprimento exato,
 o retorno parseado é reescrito byte a byte e os trailers refletem contagens e
 somatórias dos modelos. `DesempenhoParseUmMilhaoTests` analisa 1.000.000 de
 linhas de 240 posições com limite generoso de 60 s, e o projeto
@@ -422,3 +425,79 @@ passaram a declarar `ConteudoFiller = "0"` no atributo — o valor padrão da
 propriedade não era usado pelo motor de escrita. Relatório completo:
 `docs/REVIEW-FIXES.md`.
 
+## Matriz de suporte e testes (2026-12)
+
+Plano de melhorias 2026-12 (relatório em
+[IMPROVEMENTS-2026-12.md](IMPROVEMENTS-2026-12.md)). Cada "sim" da matriz do
+README tem ao menos um dos testes abaixo; "não verificado" e "não" não têm
+teste que prove o layout do banco.
+
+### Fonte nova
+
+| ID | Documento | Versão | URL | Uso |
+| --- | --- | --- | --- | --- |
+| BB4 | Banco do Brasil, *Soluções em Recebimentos — Cobrança BB — Layout de Arquivo Remessa CNAB400 — Convênios com numeração acima de 1.000.000* (Doc2627 CBR641 Pos7) | março/2018 | https://www.bb.com.br/docs/portal/pub/Doc2627CBR641Pos7.pdf | Registros 0, 7, 5 (multa, serviço 99) e 9; notas 02, 04, 06, 07, 09, 12, 13, 15-17, 24, 25 |
+
+O manual de **retorno** CNAB 400 do BB (CBR643) não foi conferido: o retorno
+BB 400 não foi implementado.
+
+### CNAB 240 cobrança — remessa
+
+| Banco | Testes |
+| --- | --- |
+| 001 | `Cnab240RemessaTests.BancoDoBrasil_HeaderConvenioNoFormatoBb`, `Cnab240RemessaTests.GoldenBb_ConvenioECarteiraLiteraisDoManual`, `VerificacaoCruzadaTests.Remessa240_CamposComunsIguaisABoletoNetCore(BancoDoBrasil240)` |
+| 033 | `Cnab240RemessaTests.Santander_UsaLayoutProprioNosHeadersEPeriodoP`, `VerificacaoCruzadaTests.Remessa240_CamposComunsIguaisABoletoNetCore(Santander240)` |
+| 104 | `Cnab240RemessaTests.Caixa_CodigoBeneficiario_OcupaPosicoesDoManual`, `ReviewFindingsTests.VerificacaoAdicional_CaixaSegmentoPModalidadeSIGCB` |
+| 237 | `Cnab240BancosAdicionaisTests.RemessaBradesco_CompõeNossoNumeroConformeManual`, `VerificacaoCruzadaTests.Remessa240_CamposComunsIguaisABoletoNetCore(Bradesco240)` |
+| 341 | `Cnab240RemessaTests.Itau_SegmentoP_ComplementosDoManual`, `Cnab240BancosAdicionaisTests.RemessaItau_UsaAgencia4Conta5EExigeDac` |
+| 748 | `Cnab240BancosAdicionaisTests.RemessaSicredi_DeixaConvênioEDVsDaAgenciaEmBranco`, `CliGenerateEntradaTests.Generate_Sicredi240_ComDadosCooperativa` |
+| 756 | `Cnab240RemessaTests.Sicoob_UsaVersoesDoGuiaDeImportacao`, `FollowUpReviewFindingsTests.Finding4_Sicoob_SegmentoP_RejeitaDvIncorretoDoNossoNumero` |
+| 208 | `Cnab240BancosAdicionaisTests.RemessaBtg_UsaCarteiraCadastramentoDocumentoEmissaoDistribuicaoFixos` |
+
+Todos os nove também passam por `PropriedadesTodosLayoutsTests` (comprimento
+das linhas e trailers).
+
+### CNAB 240 cobrança — retorno
+
+| Banco | Testes |
+| --- | --- |
+| 001 | `Cnab240RetornoTests.Retorno_ParseiaOcorrenciaLiquidacaoEValores`, `Cnab240RetornoTests.Retorno_RoundTripByteExato` |
+| 033 | `Cnab240RetornoSantanderTests.SegmentoT_LayoutSantander_LidoNasPosicoesDoManual` |
+| 341 | `Cnab240RetornoItauTests.SegmentoTU_LayoutItau_LidoNasPosicoesDoManual` |
+| 237, 748, 208 | `Cnab240RetornoBancosAdicionaisTests.Retorno_ParseiaOcorrenciasValoresEDataDeTodosOsBancos` (segmento T FEBRABAN; manual do banco não aberto) |
+| 104, 756 | não verificado (item 4 do plano, PARTIAL) |
+
+### CNAB 240 pagamento — remessa
+
+| Banco | Testes |
+| --- | --- |
+| 001 | `Cnab240RemessaTests.PagamentoTed_GeraSegmentosAEBComNSRSequencial`, `Cnab240RemessaTests.TrailerDePagamento_SomaValoresEQuantidadeDeRegistros` |
+| 077 | `GoldenFilesMilestone3Tests.Remessa240InterPagamento_ByteExata`, `Cnab240BancosAdicionaisTests.RemessaInterPagamento_UsaVersao107AgenciaUnicaEOperacaoC` |
+| 033, 104, 237, 341, 748, 756 | `PropriedadesTodosLayoutsTests.Remessa240Pagamento_TrailerDoLote_SomaTodosOsValores` (estrutura e totais; fontes S2, C2, B3, I1, S3, CO1) |
+
+### CNAB 240 pagamento — retorno
+
+| Banco | Testes |
+| --- | --- |
+| 001 | `Cnab240RetornoPagamentoTests.SegmentoA_ComZ_ExpoeValorDataEAutenticacao`, `SegmentoJ_ComJ52EZ_ExpoeValorPagoEAutenticacao`, `SegmentoO_Agendado_NaoEfetivado`, `OcorrenciaPagamento_02_EhCancelamentoDaG059ENaoEntradaConfirmada` |
+| 077 | `Cnab240RetornoBancosAdicionaisTests.RetornoInterPagamento_ParseiaOcorrenciasNaFaixa231A240` |
+
+### CNAB 400 — remessa
+
+| Banco | Testes |
+| --- | --- |
+| 001 | `Cnab400BancoDoBrasilTests.BancoDoBrasil_Convenio7_CamposDoManual` e os demais testes da classe (BB4), `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(BancoDoBrasil400)` |
+| 341 | `Cnab400RemessaTests.RemessaItau_UsaAgencia4Conta5Carteira3ENossoNumero8`, `Cnab400BancoDoBrasilTests.Itau_EspecieDaNota10` |
+| 237 | `Cnab400RemessaTests.RemessaBradesco_UsaCarteira3Agencia5Conta7ENossoNumeroComDV`, `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(Bradesco400)` |
+| 748 | `Cnab400RemessaTests.RemessaSicredi_UsaLiteralSicrediDataAnsiENossoNumero9`, `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(Sicredi400)` |
+| 077 | `Cnab400RemessaTests.RemessaInter_UsaCarteira112Agencia00001ELiteralINTER`, `Cnab400RemessaTests.Inter_JurosUsaCodigoDoManual` |
+
+### CNAB 400 — retorno
+
+| Banco | Testes |
+| --- | --- |
+| 341 | `Cnab400RetornoTests.RetornoItau_ParseiaOcorrenciaTarifasValoresDataCreditoEMotivo378` |
+| 237 | `Cnab400RetornoTests.RetornoBradesco_ParseiaMotivos319EDataCredito296` |
+| 748 | `Cnab400RetornoTests.RetornoSicredi_ParseiaLiquidacaoPixMotivoEDataAnsi` |
+| 077 | `Cnab400RetornoTests.RetornoInter_ParseiaOcorrencia90ValorPago160EDataCredito173` |
+| 001 | não implementado (manual CBR643 não conferido) |
