@@ -55,6 +55,20 @@ public sealed record Caso
 
     public DadosCooperativa? DadosCooperativa { get; init; }
 
+    // --- Juros (padrão: R$ 0,50 por dia nas duas bibliotecas) ---
+    public bool SemJuros { get; init; }
+
+    public TipoJuros TipoJurosCnab { get; init; } = TipoJuros.ValorDiario;
+
+    public decimal ValorJurosCnab { get; init; } = 0.50m;
+
+    /// <summary>
+    /// Valor por dia dado à BoletoNetCore. Nos casos com percentual, é a conta
+    /// feita à mão no teste (a BoletoNetCore só grava valor por dia para BB,
+    /// Santander, CAIXA, Bradesco e Itaú no CNAB 240).
+    /// </summary>
+    public decimal ValorJurosDiaBnc { get; init; } = 0.50m;
+
     public override string ToString() => $"{Banco:000}/{(Cnab240 ? 240 : 400)}";
 }
 
@@ -97,7 +111,9 @@ public static class Geracao
             DataVencimento = Vencimento,
             Valor = 1500.50m,
             Carteira = caso.CarteiraCnab,
-            Juros = new Juros { Tipo = TipoJuros.ValorDiario, Valor = 0.50m, DataInicio = InicioEncargos },
+            Juros = caso.SemJuros
+                ? null
+                : new Juros { Tipo = caso.TipoJurosCnab, Valor = caso.ValorJurosCnab, DataInicio = InicioEncargos },
             Multa = new Multa { Tipo = TipoMulta.Percentual, Valor = 2.00m, DataInicio = InicioEncargos },
             Pagador = new Pagador
             {
@@ -206,7 +222,7 @@ public static class Geracao
             NumeroDocumento = "NF000001",
             EspecieDocumento = Bnc.TipoEspecieDocumento.DMI,
             Aceite = "N",
-            ValorJurosDia = 0.50m,
+            ValorJurosDia = caso.SemJuros ? 0m : caso.ValorJurosDiaBnc,
             DataJuros = InicioEncargos.ToDateTime(TimeOnly.MinValue),
             TipoJuros = Bnc.TipoJuros.Simples,
             PercentualMulta = 2.00m,

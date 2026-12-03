@@ -1,5 +1,7 @@
 namespace Cnab.CrossCheck.Tests;
 
+using Cnab.Modelo;
+
 /// <summary>
 /// Plano de melhorias 2026-12, item 5(b): gera o mesmo título sintético com
 /// esta biblioteca e com a BoletoNetCore 3.0.1.562 e compara os campos que as
@@ -59,6 +61,48 @@ public class VerificacaoCruzadaTests
         Assert.Equal("262000024", nosso.Substring(37, 9));
     }
 
+    // Juros no segmento P (118-141). A BoletoNetCore grava, para BB,
+    // Santander, CAIXA e Bradesco, '3' + zeros sem juros e '1' + valor por dia
+    // com juros; para o Itaú, '0' + valor por dia. Sicredi e Sicoob ficam de
+    // fora: lá ela grava o percentual diário com o código 2 (taxa mensal), o
+    // mesmo defeito corrigido aqui, então não serve de oráculo.
+    public static TheoryData<string> CasosJuros240 =>
+    [
+        nameof(CasosBancos.BancoDoBrasil240),
+        nameof(CasosBancos.Santander240),
+        nameof(CasosBancos.Caixa240),
+        nameof(CasosBancos.Bradesco240),
+        nameof(CasosBancos.Itau240),
+    ];
+
+    [Theory]
+    [MemberData(nameof(CasosJuros240))]
+    public void Remessa240_SemJuros_IgualABoletoNetCore(string nome) =>
+        Comparar(CasosBancos.Obter(nome) with { SemJuros = true });
+
+    // 0,1% ao dia sobre R$ 1.500,50 = R$ 1,5005 → R$ 1,50 por dia (conta à
+    // mão; FEBRABAN C018 não tem código de taxa diária).
+    [Theory]
+    [MemberData(nameof(CasosJuros240))]
+    public void Remessa240_PercentualDiario_IgualABoletoNetCoreComValorPorDia(string nome) =>
+        Comparar(CasosBancos.Obter(nome) with
+        {
+            TipoJurosCnab = TipoJuros.PercentualDiario,
+            ValorJurosCnab = 0.1m,
+            ValorJurosDiaBnc = 1.50m,
+        });
+
+    // Itaú 240 só tem valor por dia: 2% a.m. sobre R$ 1.500,50 = 1,000333…
+    // → R$ 1,00 por dia (mês comercial de 30 dias).
+    [Fact]
+    public void Itau240_PercentualMensal_IgualABoletoNetCoreComValorPorDia() =>
+        Comparar(CasosBancos.Itau240 with
+        {
+            TipoJurosCnab = TipoJuros.PercentualMensal,
+            ValorJurosCnab = 2m,
+            ValorJurosDiaBnc = 1.00m,
+        });
+
     // As duas provas abaixo reintroduzem, na saída desta biblioteca, os
     // defeitos dos itens 1 e 3 do plano e confirmam que o comparador os acusa.
 
@@ -107,9 +151,10 @@ public class VerificacaoCruzadaTests
         Assert.All(Comparador.Excecoes, e => Assert.Contains(e.Campo, nomes));
     }
 
-    private static void Comparar(string nome)
+    private static void Comparar(string nome) => Comparar(CasosBancos.Obter(nome));
+
+    private static void Comparar(Caso caso)
     {
-        var caso = CasosBancos.Obter(nome);
         var divergencias = Comparador.Divergencias(caso, Geracao.GerarCnab(caso), Geracao.GerarBoletoNetCore(caso));
         Assert.True(divergencias.Count == 0, $"{caso}:\n" + string.Join("\n", divergencias));
     }
