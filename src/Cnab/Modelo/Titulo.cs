@@ -244,7 +244,12 @@ public enum TipoProtesto
     /// <summary>Negativar (Serasa) após N dias (código 9, conforme manuais recentes).</summary>
     NegativarDiasCorridos,
 
-    /// <summary>Cancelar instrução de protesto/negativação pendente (código 2).</summary>
+    /// <summary>
+    /// Cancelar o protesto automático/negativação. CNAB 240: código '9'
+    /// (FEBRABAN C026, só com movimento 31; Santander nota 25; Sicredi 36.3P).
+    /// BB, Itaú e os layouts CNAB 400 não têm esse código e rejeitam o tipo:
+    /// use o código de movimento/ocorrência de sustação.
+    /// </summary>
     CancelarInstrucao,
 }
 

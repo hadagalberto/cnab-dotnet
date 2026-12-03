@@ -383,6 +383,7 @@ public static class GeradorRemessa240
             sequencial++;
             var movimento = remessa.Opcoes.CodigoMovimentoRemessa;
             var juros = JurosSegmentoP(remessa.Banco.Codigo, titulo);
+            var protesto = ProtestoSegmentoP(remessa.Banco.Codigo, movimento, titulo.Protesto);
 
             var p = new SegmentoP240
             {
@@ -416,8 +417,8 @@ public static class GeradorRemessa240
                 ValorDesconto = titulo.Desconto?.Valor,
                 ValorAbatimento = titulo.Abatimento,
                 IdentificacaoTituloEmpresa = titulo.NumeroDocumento,
-                CodigoProtesto = CodigoProtesto(titulo.Protesto),
-                DiasProtesto = titulo.Protesto?.Dias ?? 0,
+                CodigoProtesto = protesto.Codigo,
+                DiasProtesto = protesto.Dias,
                 CodigoMoeda = Codigos240.MoedaRealCodigo,
             };
             string linhaP;
@@ -765,6 +766,7 @@ public static class GeradorRemessa240
                 "Nosso número Santander deve ter 12 dígitos (sem DV) ou 13 com DV válido.", "NossoNumero"),
         };
         var juros = JurosSegmentoP(remessa.Banco.Codigo, titulo);
+        var protesto = ProtestoSegmentoP(remessa.Banco.Codigo, movimento, titulo.Protesto);
         return new SegmentoPSantander240
         {
             Banco = remessa.Banco.Codigo,
@@ -794,8 +796,8 @@ public static class GeradorRemessa240
             ValorDesconto = titulo.Desconto?.Valor,
             ValorAbatimento = titulo.Abatimento,
             IdentificacaoTituloEmpresa = titulo.NumeroDocumento,
-            CodigoProtesto = CodigoProtesto(titulo.Protesto),
-            DiasProtesto = titulo.Protesto?.Dias ?? 0,
+            CodigoProtesto = protesto.Codigo,
+            DiasProtesto = protesto.Dias,
         };
     }
 
@@ -898,15 +900,48 @@ public static class GeradorRemessa240
         };
     }
 
-    private static int CodigoProtesto(Protesto? protesto) => protesto?.Tipo switch
+    /// <summary>
+    /// Código (36.3P, posição 221) e prazo (37.3P, 222-223) de protesto.
+    /// <see cref="TipoProtesto.CancelarInstrucao"/> antes saía '2' (protestar
+    /// dias úteis), ou seja, um cancelamento pedia protesto. Agora:
+    /// <list type="bullet">
+    /// <item>Santander (H7815 nota 25) e Sicredi (portal, 36.3P): '9', sem
+    /// condição de movimento.</item>
+    /// <item>BB (36.3P trata só 1, 2, 3 e 8) e Itaú (nota 18 não tem
+    /// cancelamento): rejeitado; o cancelamento é um código de movimento.</item>
+    /// <item>Demais (FEBRABAN C026): '9' só com movimento 31, como a nota
+    /// exige; com outro movimento, rejeitado.</item>
+    /// </list>
+    /// </summary>
+    private static (int Codigo, int Dias) ProtestoSegmentoP(int banco, int movimento, Protesto? protesto)
     {
-        null => 0,
-        TipoProtesto.Nenhum => 0,
-        TipoProtesto.ProtestarDiasCorridos => 1,
-        TipoProtesto.CancelarInstrucao => 2,
-        TipoProtesto.NegativarDiasCorridos => 9,
-        _ => 0,
-    };
+        if (protesto?.Tipo is TipoProtesto.CancelarInstrucao)
+        {
+            return banco switch
+            {
+                33 or 748 => (9, 0),
+                1 or 341 => throw new ArgumentException(
+                    $"Banco {banco:000} não tem código de cancelamento de protesto no segmento P (posição 221); "
+                    + "envie o cancelamento como código de movimento (sustar protesto).",
+                    nameof(protesto)),
+                _ when movimento != 31 => throw new ArgumentException(
+                    "Cancelamento de protesto automático (código '9', FEBRABAN C026) só vale com o código de "
+                    + $"movimento remessa 31; o movimento informado é {movimento:00}.",
+                    nameof(protesto)),
+                _ => (9, 0),
+            };
+        }
+
+        var codigo = protesto?.Tipo switch
+        {
+            null => 0,
+            TipoProtesto.Nenhum => 0,
+            TipoProtesto.ProtestarDiasCorridos => 1,
+            TipoProtesto.NegativarDiasCorridos => 9,
+            _ => 0,
+        };
+        return (codigo, protesto?.Dias ?? 0);
+    }
 
     /// <summary>
     /// Código da carteira do segmento P (posição 58, campo 14.3P). Antes era o
