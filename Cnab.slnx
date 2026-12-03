@@ -7,6 +7,7 @@
     <Project Path="src/Cnab.Cli/Cnab.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Cnab.CrossCheck.Tests/Cnab.CrossCheck.Tests.csproj" />
     <Project Path="tests/Cnab.Tests/Cnab.Tests.csproj" />
   </Folder>
 </Solution>

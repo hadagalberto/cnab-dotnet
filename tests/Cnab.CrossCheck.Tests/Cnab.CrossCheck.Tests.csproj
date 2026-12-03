@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Testes de verificação cruzada (plano de melhorias 2026-12, item 5).
+    Gera o mesmo título com esta biblioteca e com a BoletoNetCore, uma
+    implementação estabelecida e independente, e compara as faixas de
+    posições que as duas implementam. A BoletoNetCore é usada só aqui, como
+    oráculo de teste; a biblioteca Cnab não depende dela.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BoletoNetCore" Version="3.0.1.562" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cnab\Cnab.csproj" />
+  </ItemGroup>
+
+</Project>
