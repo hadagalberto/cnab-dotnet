@@ -347,4 +347,64 @@ public class Cnab240RemessaTests
         Assert.Equal("99998", linhas[^3].Substring(8, 5));
         Assert.Equal("100000", linhas[^2].Substring(17, 6)); // G057: 99998 + header + trailer
     }
+
+    // Plano de melhorias 2026-12, item 5 (divergência apontada pela
+    // verificação cruzada com a BoletoNetCore). Espécie do título, segmento P
+    // 107-108. FEBRABAN V10.9 C015: '03' = DMI, '01' = CH (cheque). Itaú
+    // (jan/2017, nota 11): '01' = duplicata mercantil. Santander (H7815 v6,
+    // nota 20): '02' = DM; não há código "por indicação".
+    [Theory]
+    [InlineData(1, "03")]
+    [InlineData(104, "03")]
+    [InlineData(237, "03")]
+    [InlineData(748, "03")]
+    [InlineData(756, "03")]
+    [InlineData(341, "01")]
+    [InlineData(33, "02")]
+    public void SegmentoP_EspecieDuplicataMercantil_TabelaDoManual(int banco, string esperado)
+    {
+        var linhas = GeradorRemessa240.GerarLinhas(Milestone3Fixtures.Remessa240(Bancos.Obter(banco)));
+        var p = linhas.Single(l => l[7] == '3' && l[13] == 'P');
+        Assert.Equal(esperado, p.Substring(106, 2));
+    }
+
+    [Fact]
+    public void SegmentoP_EspecieSemCodigoNoBanco_Rejeitada()
+    {
+        // H7815 nota 20 não tem código para "outros"; gravar um número
+        // qualquer seria pior do que recusar.
+        var remessa = Milestone3Fixtures.Remessa240(Bancos.Santander);
+        var titulo = remessa.LotesCobranca[0].Titulos[0] with { Especie = EspecieDocumento.Outros };
+        remessa = remessa with { LotesCobranca = [remessa.LotesCobranca[0] with { Titulos = [titulo] }] };
+        var erro = Assert.Throws<ArgumentException>(() => GeradorRemessa240.GerarLinhas(remessa));
+        Assert.Contains("MapaEspecies", erro.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SegmentoP_MapaDeEspeciesDoChamador_TemPrioridade()
+    {
+        var remessa = Milestone3Fixtures.Remessa240(Bancos.Bradesco) with
+        {
+            Opcoes = new OpcoesGeracao240
+            {
+                MapaEspecies = new Dictionary<EspecieDocumento, int> { [EspecieDocumento.DuplicataMercantilIndicacao] = 2 },
+            },
+        };
+        var p = GeradorRemessa240.GerarLinhas(remessa).Single(l => l[7] == '3' && l[13] == 'P');
+        Assert.Equal("02", p.Substring(106, 2));
+    }
+
+    [Fact]
+    public void Itau_SegmentoP_ComplementosDoManual()
+    {
+        // Itaú, "Layout de Arquivos FEBRABAN 240" (jan/2017), segmento P de
+        // remessa: 118 = zero (complemento), 119-126 data de juros, 225-226
+        // prazo de baixa 9(02), 227-239 zeros 9(13).
+        var p = GeradorRemessa240.GerarLinhas(Milestone3Fixtures.Remessa240(Bancos.Itau))
+            .Single(l => l[7] == '3' && l[13] == 'P');
+        Assert.Equal('0', p[117]);
+        Assert.Equal("21122026", p.Substring(118, 8));
+        Assert.Equal("00", p.Substring(224, 2));
+        Assert.Equal(new string('0', 13), p.Substring(226, 13));
+    }
 }

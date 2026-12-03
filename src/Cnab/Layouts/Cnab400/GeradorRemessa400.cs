@@ -203,6 +203,50 @@ public static class GeradorRemessa400
         return linhas;
     }
 
+    /// <summary>
+    /// Nosso número Sicredi (posições 48-56): 8 dígitos (ano + byte +
+    /// sequencial) + DV módulo 11 calculado sobre cooperativa, posto e código
+    /// do beneficiário — o mesmo contrato do gerador CNAB 240. Com 8 dígitos o
+    /// DV é calculado; com 9 ele é conferido quando os dados da cooperativa
+    /// estão disponíveis. Plano de melhorias 2026-12, item 5: antes, uma base
+    /// de 8 dígitos era só preenchida com zero à esquerda ("026200002" em vez
+    /// de "262000024"), divergência apontada pela verificação cruzada com a
+    /// BoletoNetCore.
+    /// </summary>
+    private static string NossoNumeroSicredi(Remessa400 remessa, string informado)
+    {
+        var nn = new string([.. informado.Where(char.IsAsciiDigit)]);
+        var dados = remessa.Cedente.DadosCooperativa;
+        var cooperativa = Primeiro(remessa.Cooperativa, dados?.Cooperativa);
+        var posto = Primeiro(remessa.Posto, dados?.Posto);
+        var codigo = Primeiro(remessa.CodigoBeneficiario, dados?.CodigoBeneficiario);
+        var temDados = cooperativa.Length > 0 && posto.Length > 0 && codigo.Length > 0;
+
+        switch (nn.Length)
+        {
+            case 8 when temDados:
+                return nn + Sicredi.CalcularDvNossoNumero(cooperativa, posto, codigo, nn)
+                    .ToString(CultureInfo.InvariantCulture);
+            case 9 when !temDados:
+                return nn;
+            case 9 when Sicredi.CalcularDvNossoNumero(cooperativa, posto, codigo, nn[..8]) == nn[8] - '0':
+                return nn;
+            case 9:
+                throw new ArgumentException(
+                    $"DV do nosso número Sicredi '{nn}' não confere com cooperativa/posto/beneficiário.", "NossoNumero");
+            case 8:
+                throw new ArgumentException(
+                    "Nosso número Sicredi com 8 dígitos exige cooperativa, posto e código do beneficiário "
+                        + "(Remessa400 ou Cedente.DadosCooperativa) para calcular o DV.", "NossoNumero");
+            default:
+                throw new ArgumentException(
+                    "Nosso número Sicredi deve ter 8 dígitos (sem DV) ou 9 (com DV).", "NossoNumero");
+        }
+    }
+
+    private static string Primeiro(string valor, string? alternativa) =>
+        valor.Length > 0 ? valor : alternativa ?? string.Empty;
+
     private static IReadOnlyList<string> GerarSicredi(Remessa400 remessa)
     {
         var linhas = new List<string>
@@ -222,7 +266,7 @@ public static class GeradorRemessa400
         {
             titulo.Validar();
             sequencial++;
-            var nossoNumero = DigitosAlfa(titulo.NossoNumero, 9, "Nosso Número");
+            var nossoNumero = NossoNumeroSicredi(remessa, titulo.NossoNumero);
             var endereco = titulo.Pagador.Endereco;
             var protesto = titulo.Protesto is not null
                 && titulo.Protesto.Tipo is TipoProtesto.ProtestarDiasCorridos or TipoProtesto.NegativarDiasCorridos;

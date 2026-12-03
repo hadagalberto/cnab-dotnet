@@ -260,6 +260,19 @@ public sealed record PerfilBanco240
         // 4 posições e conta de 5 posições — ver registros dedicados no gerador.
         VersaoLayoutArquivo = 40,
         VersaoLayoutLoteCobranca = 30,
+
+        // Segmento P de remessa (seção 3.1, p. 11): 118 é complemento com zero
+        // (o Itaú não usa o código de juros C018; só a data 119-126 e o valor
+        // de 1 dia 127-141); 225-226 prazo de baixa 9(02); 227-239 zeros
+        // 9(13) — não há código de moeda nem contrato nessas posições.
+        // Plano de melhorias 2026-12, item 5 (divergência apontada pela
+        // verificação cruzada com a BoletoNetCore e conferida no manual).
+        AjustesSegmentoP =
+        [
+            new(118, 1, "0", "Itaú: posição 118 = complemento de registro, zero."),
+            new(225, 2, "00", "Itaú: número de dias para baixa 225-226, numérico."),
+            new(227, 13, new string('0', 13), "Itaú: complemento 227-239 = zeros."),
+        ],
     };
 
     /// <summary>Perfil do Sicredi (748) — manual CNAB 240 cobrança (portal do desenvolvedor).</summary>

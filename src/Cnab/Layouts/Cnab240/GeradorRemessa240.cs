@@ -33,8 +33,13 @@ public sealed record OpcoesGeracao240
     /// <summary>Código de movimento remessa padrão (C004): "01" = entrada de títulos.</summary>
     public int CodigoMovimentoRemessa { get; init; } = 1; // C004 "01" — entrada de títulos
 
-    /// <summary>Código da espécie documental (C007) por tipo do domínio.</summary>
-    public IReadOnlyDictionary<EspecieDocumento, int> MapaEspecies { get; init; } = MapaEspeciesPadrao;
+    /// <summary>
+    /// Código da espécie do título (posições 107-108 do segmento P) por tipo
+    /// do domínio. <see langword="null"/> (padrão) usa a tabela do manual do
+    /// banco: FEBRABAN V10.9 C015 para a maioria, a nota 11 do manual Itaú
+    /// (jan/2017) para o 341 e a nota 20 do H7815 v6 para o Santander.
+    /// </summary>
+    public IReadOnlyDictionary<EspecieDocumento, int>? MapaEspecies { get; init; }
 
     /// <summary>Forma de lançamento (G029) por tipo de pagamento.</summary>
     public IReadOnlyDictionary<TipoPagamento, int> MapaFormaLancamento { get; init; } = MapaFormasPadrao;
@@ -52,20 +57,75 @@ public sealed record OpcoesGeracao240
     /// <summary>Classifica a carteira de um título para o trailer de lote de cobrança.</summary>
     public Func<Titulo, CarteiraCobranca240> ClassificarCarteira { get; init; } = static _ => CarteiraCobranca240.Simples;
 
-    private static IReadOnlyDictionary<EspecieDocumento, int> MapaEspeciesPadrao { get; } =
+    /// <summary>
+    /// FEBRABAN V10.9, C015 (Espécie do Título). Plano de melhorias 2026-12,
+    /// item 5: o mapa anterior gravava "01" (= CH, cheque) para duplicata
+    /// mercantil por indicação; a verificação cruzada com a BoletoNetCore
+    /// apontou a divergência.
+    /// </summary>
+    internal static IReadOnlyDictionary<EspecieDocumento, int> EspeciesFebraban { get; } =
         new Dictionary<EspecieDocumento, int>
         {
-            [EspecieDocumento.DuplicataMercantilIndicacao] = 1,
-            [EspecieDocumento.DuplicataRural] = 2,
-            [EspecieDocumento.NotaPromissoria] = 3,
-            [EspecieDocumento.NotaPromissoriaRural] = 4,
-            [EspecieDocumento.NotaSeguros] = 5,
-            [EspecieDocumento.Recibo] = 6,
-            [EspecieDocumento.LetraCambio] = 7,
-            [EspecieDocumento.NotaDebito] = 8,
-            [EspecieDocumento.DuplicataServicoIndicacao] = 9,
-            [EspecieDocumento.Outros] = 13,
+            [EspecieDocumento.DuplicataMercantilIndicacao] = 3, // DMI
+            [EspecieDocumento.DuplicataServicoIndicacao] = 5, // DSI
+            [EspecieDocumento.DuplicataRural] = 6, // DR
+            [EspecieDocumento.LetraCambio] = 7, // LC
+            [EspecieDocumento.NotaPromissoria] = 12, // NP
+            [EspecieDocumento.NotaPromissoriaRural] = 13, // NPR
+            [EspecieDocumento.NotaSeguros] = 16, // NS
+            [EspecieDocumento.Recibo] = 17, // RC
+            [EspecieDocumento.NotaDebito] = 19, // ND
+            [EspecieDocumento.Outros] = 99,
         };
+
+    /// <summary>
+    /// Itaú, "Layout de Arquivos FEBRABAN 240" (jan/2017), nota 11: tabela
+    /// própria. O Itaú não distingue duplicata "por indicação"; não há código
+    /// para duplicata rural nem nota promissória rural.
+    /// </summary>
+    internal static IReadOnlyDictionary<EspecieDocumento, int> EspeciesItau { get; } =
+        new Dictionary<EspecieDocumento, int>
+        {
+            [EspecieDocumento.DuplicataMercantilIndicacao] = 1, // duplicata mercantil
+            [EspecieDocumento.NotaPromissoria] = 2,
+            [EspecieDocumento.NotaSeguros] = 3,
+            [EspecieDocumento.Recibo] = 5,
+            [EspecieDocumento.DuplicataServicoIndicacao] = 8, // duplicata de serviço
+            [EspecieDocumento.LetraCambio] = 9,
+            [EspecieDocumento.NotaDebito] = 13,
+            [EspecieDocumento.Outros] = 99, // diversos
+        };
+
+    /// <summary>
+    /// Santander, H7815 v6 (fev/2023), nota 20: tabela própria. Letra de
+    /// câmbio só existe para os bancos 353/008, e não há códigos para
+    /// duplicata rural, nota de seguro, nota de débito nem "outros".
+    /// </summary>
+    internal static IReadOnlyDictionary<EspecieDocumento, int> EspeciesSantander { get; } =
+        new Dictionary<EspecieDocumento, int>
+        {
+            [EspecieDocumento.DuplicataMercantilIndicacao] = 2, // DM
+            [EspecieDocumento.DuplicataServicoIndicacao] = 4, // DS
+            [EspecieDocumento.NotaPromissoria] = 12, // NP
+            [EspecieDocumento.NotaPromissoriaRural] = 13, // NR
+            [EspecieDocumento.Recibo] = 17, // RC
+        };
+
+    internal static int CodigoEspecie(Remessa240 remessa, EspecieDocumento especie)
+    {
+        var mapa = remessa.Opcoes.MapaEspecies ?? remessa.Banco.Codigo switch
+        {
+            341 => EspeciesItau,
+            33 => EspeciesSantander,
+            _ => EspeciesFebraban,
+        };
+        return mapa.TryGetValue(especie, out var codigo)
+            ? codigo
+            : throw new ArgumentException(
+                $"A espécie {especie} não tem código na tabela do banco {remessa.Banco.Codigo:000}; "
+                    + "informe o código em Opcoes.MapaEspecies.",
+                nameof(remessa));
+    }
 
     private static IReadOnlyDictionary<TipoPagamento, int> MapaFormasPadrao { get; } =
         new Dictionary<TipoPagamento, int>
@@ -328,7 +388,7 @@ public static class GeradorRemessa240
                 NumeroDocumento = titulo.NumeroDocumento,
                 DataVencimento = titulo.DataVencimento,
                 Valor = titulo.Valor,
-                Especie = remessa.Opcoes.MapaEspecies[titulo.Especie],
+                Especie = OpcoesGeracao240.CodigoEspecie(remessa, titulo.Especie),
                 Aceite = titulo.Aceite ? "S" : "N",
                 DataEmissao = titulo.DataEmissao,
                 CodigoJurosMora = titulo.Juros is null ? 0 : titulo.Juros.Tipo == TipoJuros.ValorDiario ? 1 : 2,
@@ -705,7 +765,7 @@ public static class GeradorRemessa240
             NumeroDocumento = titulo.NumeroDocumento,
             DataVencimento = titulo.DataVencimento,
             Valor = titulo.Valor,
-            Especie = remessa.Opcoes.MapaEspecies[titulo.Especie],
+            Especie = OpcoesGeracao240.CodigoEspecie(remessa, titulo.Especie),
             Aceite = "N",
             DataEmissao = titulo.DataEmissao,
             CodigoJurosMora = titulo.Juros is null ? 0 : titulo.Juros.Tipo == TipoJuros.ValorDiario ? 1 : 2,

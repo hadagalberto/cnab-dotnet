@@ -83,7 +83,12 @@ public class Cnab400RemessaTests
         Assert.Equal("2.00", l[0].Substring(390, 4));
 
         Assert.Equal("A", l[1].Substring(1, 1));
-        Assert.Equal("98712345", l[1].Substring(47, 9).TrimStart('0'));
+        // Plano de melhorias 2026-12, item 5: a base de 8 dígitos recebe o DV
+        // (módulo 11 sobre cooperativa 0165 + posto 02 + beneficiário 00623 +
+        // nosso número, pesos 2-9 da direita; o mesmo algoritmo reproduz o
+        // vetor oficial 07200003-1). 0165 02 00623 98712345 → DV 9. A asserção
+        // antiga aceitava "098712345", nosso número sem DV.
+        Assert.Equal("987123459", l[1].Substring(47, 9));
         Assert.Equal("01", l[1].Substring(108, 2));
         Assert.Equal("NF000001", l[1].Substring(110, 10).TrimEnd());
         Assert.Equal("0000000150050", l[1].Substring(126, 13));
