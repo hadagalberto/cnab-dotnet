@@ -1,6 +1,8 @@
 # Plano de melhorias 2026-12 — resultado
 
-Plano avaliado em `6804f2d` (nota 5/10). Este relatório diz, item a item, o
+Plano avaliado em `6804f2d` (nota 5/10). Reavaliação depois das revisões de
+juros e de protesto de 2026-12-03: 6,5/10 (antes da revisão de protesto,
+6/10). Ver "Nota" no fim. Este relatório diz, item a item, o
 que foi feito, o que ficou parcial e por quê, e quais testes provam cada
 parte. Regra seguida: um item só é DONE quando todos os critérios de aceite
 foram cumpridos com valores esperados tirados de manual oficial (ou, quando o
@@ -77,21 +79,70 @@ prova de regressão foi feita revertendo só o gerador 240: 10 dos 11 casos
 cruzados novos falham (por exemplo `juros: código e data (P 118-126): Cnab
 "221122026" x BoletoNetCore "121122026"`).
 
+## Revisão de protesto e da data de juros do Santander (2026-12-03)
+
+| Defeito | Correção | Testes |
+| --- | --- | --- |
+| CNAB 240 P 221: `CancelarInstrucao` saía '2' (C026: protestar dias úteis): um cancelamento pedia protesto | '9' no Santander (nota 25) e no Sicredi (portal 36.3P); CAIXA, Bradesco, Sicoob e BTG: '9' só com movimento 31 (C026), senão rejeitado; BB e Itaú: rejeitado (não têm o código) | `ProtestoTests.Cancelar_Santander_Sicredi_Codigo9`, `Cancelar_Febraban_Movimento31_Codigo9`, `Cancelar_Febraban_OutroMovimento_Rejeitado`, `Cancelar_BB_Itau_Rejeitado`; cruzado: `Protesto240_Cancelamento_IgualABoletoNetCore` (Santander, Sicredi) |
+| CNAB 240 P 221: `NegativarDiasCorridos` saía '9' (cancelamento de protesto automático) | '8' (C026, BB, Sicredi); Itaú '7' (nota 18, onde '8' é "não negativar"); Santander rejeitado (nota 25 não tem negativação) | `Negativar_Codigo8EPrazo`, `Itau_Negativar_Codigo7`, `Santander_Negativar_Rejeitado`; cruzado: `Protesto240_NegativacaoBb_IgualABoletoNetCore` |
+| CNAB 240 P 221: "não protestar" e título sem protesto saíam '0', fora da C026. No BB, sem código, carteira 31 e 11/17 vinculada são protestadas em 3 dias úteis | `Nenhum`: '3' (Santander '0'). Sem `Protesto`: '3', exceto Itaú ('0' = sem instrução, nota 18) e Santander ('0'). Prazo 222-223 zerado fora de protesto/negativação | `Nenhum_CodigoNaoProtestarEPrazoZerado`, `SemProtesto_CodigoDoDominio`, `Golden240_SemProtesto_ByteDoManual` (sete goldens editados à mão no byte 221); cruzado: `Protesto240_NaoProtestar_IgualABoletoNetCore`, `Protesto240_DiasCorridos_IgualABoletoNetCore` |
+| Prazos que o banco lê de outro jeito | BB: protesto em dias corridos só 6-29, 35 ou 40 (37.3P); Sicredi: 3 ou 4 dias são dias úteis (37.3P), então dias corridos com 3/4 são rejeitados | `BB_ProtestarDiasCorridos_PrazosAceitos`, `BB_ProtestarDiasCorridos_PrazoForaDoManual_Rejeitado`, `Sicredi_Prazo3ou4DiasCorridos_Rejeitado` |
+| Itaú 400: o prazo ia para 392-393, mas 157-158 ficava em branco; o protesto pedido se perdia | 34 protestar dias corridos, 66 negativação expressa, 10 não protestar (nota 11, obs. A); cancelamento rejeitado (é instrução de alteração: 18, 68, 69) | `Itau400_InstrucaoEPrazo`, `Itau400_SemProtesto_InstrucaoEmBranco`, `Cnab400_TipoSemCodigo_Rejeitado` |
+| Bradesco 400: qualquer `Protesto` (inclusive `Nenhum`, negativar e cancelar) saía 06, sem prazo | 06 + dias em 159-160 ou 00/00; negativar e cancelar rejeitados. **Fonte: laravel-boleto**, não o manual (HTTP 403) | `Bradesco400_InstrucaoEPrazo`, `Cnab400_TipoSemCodigo_Rejeitado` |
+| Sicredi 400: negativar gravava também o protesto (157-160) | Um ou outro (portal Sicredi 240, 36.3P: "Não é possível protestar e negativar um título ao mesmo tempo"); cancelar rejeitado | `Sicredi400_ProtestoOuNegativacaoNuncaOsDois`; cruzado: `Protesto400_Sicredi_IgualABoletoNetCore` |
+| Inter 400: protesto e negativação ignorados sem aviso (o layout V2.2 não tem o campo; 157-159 em branco) | Rejeitados; `Nenhum` aceito | `Cnab400_TipoSemCodigo_Rejeitado`, `Inter400_Nenhum_Aceito` |
+| Santander 240, nota 22: data de juros com código 1/2 era `Juros.DataInicio`, mas a nota pede o vencimento; data posterior exige 5/6 | Data gravada = último dia sem juros (`DataInicio` − 1). No vencimento ou antes: 1/2 com o vencimento. Depois: 5 (por 1) ou 6 (por 2) com essa data. Golden `033_cobranca_240.rem` editado à mão (119-126); a asserção antiga com 21122026 para o banco 33 codificava o defeito e foi corrigida com comentário | `JurosMultaDescontoTests.Santander_JurosAteODiaSeguinte_Codigo1ComVencimento`, `Santander_JurosDepoisDoDiaSeguinte_CodigoTolerancia`, `Santander_TaxaMensalAPartirDoDiaSeguinte_Codigo2ComVencimento`, `GoldenSantander_DataJurosIgualAoVencimento` |
+
+Prova de regressão: com o gerador 240 de `f9ce9e8` (antes desta revisão),
+10 dos 17 casos cruzados de protesto 240 falham, por exemplo
+`Protesto240_Cancelamento_IgualABoletoNetCore(Santander240)`: esperado "900",
+obtido "200"; `Protesto240_NaoProtestar_IgualABoletoNetCore(Caixa240)`:
+esperado "300", obtido "010". Os 7 de dias corridos passam nas duas versões
+(o código '1' não mudou).
+
+Oráculos: os manuais acima (texto citado nos testes) e a BoletoNetCore
+3.0.1.562 onde ela não tem o mesmo defeito. Na verificação cruzada da data
+de juros do Santander, a BoletoNetCore recebe o vencimento como `DataJuros`
+(ela grava a data como recebe); o oráculo da data é a nota 22. O título sem
+protesto no Itaú fica fora da verificação cruzada: a BoletoNetCore não tem
+"sem instrução".
+
+Status: PARTIAL. Santander, Itaú, BB e Sicredi 240 seguem o manual do banco.
+CAIXA, Bradesco, Sicoob e BTG 240 seguem a C026 da FEBRABAN e a BoletoNetCore
+(manuais inacessíveis). No 400, Bradesco segue uma implementação de
+terceiros e as posições de negativação do Sicredi (193-196) não foram
+reconferidas.
+
 ## Pendências conhecidas (não corrigidas)
 
-- Código de protesto do segmento P (36.3P, posição 221, nota C026 FEBRABAN: '1' dias corridos,
-  '2' dias úteis, '3' não protestar, '8' negativação sem protesto, '9'
-  cancelamento de protesto automático): `TipoProtesto.Nenhum` sai '0' (fora
-  do domínio), `CancelarInstrucao` sai '2' (protestar em dias úteis) e
-  `NegativarDiasCorridos` sai '9' (cancelamento). Os manuais por banco
-  (Itaú nota 18, Santander nota 25) têm domínios próprios; não corrigido
-  nesta revisão, que tratou só juros, multa e desconto.
-- Santander H7815, nota 22: para os códigos de mora 1/2 a data de juros deve
-  ser a do vencimento; data posterior exige os códigos 5/6 (tolerância). A
-  biblioteca grava `Juros.DataInicio` com o código 1/2.
+- Protesto em dias úteis ('2' na C026, Santander e Itaú; Sicredi com prazo
+  3/4) e "utilizar perfil do beneficiário" (Santander '3') não têm
+  `TipoProtesto` próprio e não são gerados.
+- Santander nota 22: a nota diz que o juro é cobrado "após" a data; o rótulo
+  dos códigos 5/6 na nota 21 diz "cobrar juros a partir de". Vale a nota 22;
+  se o banco ler "a partir de", o juro começa um dia antes do pedido.
+- Bradesco 400: 06 + dias em 159-160 vem da laravel-boleto, não do manual
+  (HTTP 403 em 2026-12-03); prazo mínimo não validado.
+- Sicredi 400: negativação em 193-196 ("06" + dias) é da implementação
+  anterior; o manual v2.1 deu HTTP 403 e nem a BoletoNetCore nem a
+  laravel-boleto gravam negativação nesse layout.
+- Itaú 400 sem protesto: 157-160 em branco (a nota 11 não tem código "00").
 - Posições Sicoob 38-57 do segmento P não conferidas no manual (exceção
   documentada na verificação cruzada).
 - Alguns campos numéricos opcionais são gravados em branco em vez de zeros.
 - Manuais CNAB 400 de Bradesco e Sicredi e CNAB 240 de Bradesco, Sicredi e
   BTG não puderam ser abertos nesta revisão; as posições desses bancos são as
   da implementação anterior, conferidas só contra o BoletoNetCore.
+
+## Nota
+
+6,5/10 em 2026-12-03, depois da revisão de protesto (6/10 antes dela, com
+um cancelamento de protesto que pedia protesto). Sobe porque os campos de
+encargos e protesto do CNAB 240 seguem o manual de cada banco onde ele foi
+lido (BB, Santander, Itaú, Sicredi) e nenhum pedido de protesto é mais
+descartado ou trocado em silêncio no CNAB 400. Não passa disso porque: os
+manuais de CAIXA, Bradesco, Sicoob e BTG (240) e de Bradesco e Sicredi (400)
+não puderam ser lidos, e esses bancos seguem a FEBRABAN, a BoletoNetCore ou
+uma implementação de terceiros; protesto em dias úteis não é gerado; o
+retorno BB 400 e o JSON Schema da CLI não existem; e nem todos os campos dos
+goldens têm asserção literal do manual.

@@ -62,6 +62,30 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
   arredondam para R$ 0,00 por dia são rejeitados: onde a taxa mensal p% vira
   reais por dia (Itaú 240; Itaú, Bradesco, BB e Sicredi 400), títulos abaixo
   de 15 / p reais (R$ 15,00 a 1% a.m.).
+- Protesto (revisão 2026-12-03), CNAB 240 segmento P, posição 221:
+  `TipoProtesto.CancelarInstrucao` saía '2' (protestar em dias úteis), ou
+  seja, um cancelamento pedia protesto. Agora sai '9' no Santander e no
+  Sicredi; nos bancos que seguem a FEBRABAN (CAIXA, Bradesco, Sicoob, BTG),
+  '9' só com o movimento 31, como a C026 exige; BB e Itaú rejeitam (não têm
+  o código). `NegativarDiasCorridos` saía '9' (cancelamento) e agora sai '8'
+  (Itaú: '7'; Santander rejeita). "Não protestar" saía '0', fora do
+  domínio, e agora sai '3' (Santander '0'). **Mudança de comportamento:**
+  título sem `Protesto` passa de '0' a '3' (exceto Itaú, que mantém '0' =
+  sem instrução, e Santander). No BB isso importa: sem código, carteira 31 e
+  11/17 vinculada são protestadas em 3 dias úteis (Particularidades 36.3P).
+  O prazo 222-223 só é gravado para protesto e negativação; BB rejeita prazo
+  de protesto fora de 6-29, 35 e 40 dias; Sicredi rejeita 3 ou 4 dias
+  corridos (lidos como dias úteis).
+- Protesto no CNAB 400: Itaú gravava o prazo mas deixava a instrução em
+  branco (o pedido se perdia) e agora grava 34, 66 ou 10 (nota 11); Bradesco
+  gravava 06 para qualquer protesto, sem prazo, e agora grava 06 + dias ou
+  00 (fonte: laravel-boleto; manual inacessível) e rejeita negativação e
+  cancelamento; Sicredi gravava protesto também ao negativar e agora grava um
+  ou outro; Inter, que não tem campo de protesto, rejeita o pedido em vez de
+  ignorá-lo. Cancelamento é rejeitado em todos os layouts 400.
+- Santander 240, nota 22 do H7815: a data de juros com os códigos 1/2 passa a
+  ser o vencimento; juros que começam depois do dia seguinte ao vencimento
+  usam os códigos de tolerância 5/6 com a data do último dia sem juros.
 
 Detalhes, pendências e testes por item: `docs/IMPROVEMENTS-2026-12.md`.
 

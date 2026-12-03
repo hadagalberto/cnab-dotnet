@@ -519,7 +519,7 @@ Fontes relidas nesta revisão (PDFs abertos em 2026-12-03):
 | --- | --- |
 | FEBRABAN 240 V10.9 (F1) | p. 55: 27.3P código de juros 118 (C018), 28.3P data 119-126 (C019), 29.3P juros por dia/taxa 127-141 (C020), 30.3P código do desconto 142 (C021). p. 57: 14.3R código da multa 66 (G073). p. 150: C018 = '1' valor por dia, '2' taxa mensal, '3' isento. p. 181: G073 = '1' valor fixo, '2' percentual. Não há código de taxa diária nem regra de conversão diária/mensal. |
 | Particularidades BB 240 (B1, novembro/2026) | 27.3P (C018): "o código '3' – isento, não é tratado automaticamente pelo Banco" (a isenção deve estar cadastrada na carteira); 30.3P (C021): "O Banco do Brasil só trata os códigos '1', '2' e '3'. No caso em que não há desconto, informar '0'"; 14.3R: "Caso não tenha multa, informar '0' (zero)". |
-| Santander H7815 V6 (S1) | p. 8: 127-141 "Valor da mora/dia ou Taxa mensal", "2 Decimais"; a tabela marca "5 Decimais" só no IOF (166-180). Nota 18 fala em 5 decimais para "taxa de juros"; vale a linha da tabela, que é específica. Nota 21: 1 valor por dia, 2 taxa mensal ("calculado por dia de atraso", sem divisor), 3 isento. Nota 22: data de juros = vencimento para os códigos 1/2 (não tratado, ver pendências). Nota 23: desconto 0 = isento. p. 10: 066 código da multa 1/2. |
+| Santander H7815 V6 (S1) | p. 8: 127-141 "Valor da mora/dia ou Taxa mensal", "2 Decimais"; a tabela marca "5 Decimais" só no IOF (166-180). Nota 18 fala em 5 decimais para "taxa de juros"; vale a linha da tabela, que é específica. Nota 21: 1 valor por dia, 2 taxa mensal ("calculado por dia de atraso", sem divisor), 3 isento. Nota 22: data de juros = vencimento para os códigos 1/2; data posterior só com 5/6 (tolerância), ver "Protesto e data de juros do Santander". Nota 23: desconto 0 = isento. p. 10: 066 código da multa 1/2. |
 | Itaú Cobrança FEBRABAN 240, jan/2017 (I1) | p. 9: 118 complemento '0'; 127-141 "valor de mora por dia de atraso"; 142 complemento '0'. p. 11 e nota 31: código da multa 0/1/2; 18 e 42 do R são complementos '0'. |
 | Sicredi CNAB 240 (S3, portal) | 27.3P: "1 - Valor monetário / 2 - Taxa Mensal / 3 - Isento", mas o exemplo da mesma página diz "0-Isento"; usa-se '3', o que a BoletoNetCore também grava. 29.3P: valor em R$ ou "percentual do juro mensal"; 14.3R: 1 valor, 2 percentual. |
 
@@ -563,3 +563,56 @@ Regras implementadas (`GeradorRemessa240.JurosSegmentoP`,
   redirecionamento), Bradesco 240/400 (HTTP 403), Sicoob cobrança 240 (só a
   planilha do banco), Sicredi 400 (HTTP 403). Para esses, vale a FEBRABAN e a
   concordância com a BoletoNetCore onde ela não tem o mesmo defeito.
+
+## Protesto e data de juros do Santander (2026-12-03)
+
+Testes: `ProtestoTests` (valores esperados escritos à mão a partir dos
+manuais), `JurosMultaDescontoTests.Santander_*` e, no projeto
+`Cnab.CrossCheck.Tests`, `Protesto240_*` e `Protesto400_Sicredi_*`.
+
+Fontes:
+
+| Fonte | Trecho |
+| --- | --- |
+| FEBRABAN 240 V10.9 (F1) | 36.3P código para protesto, 221; 37.3P número de dias, 222-223. C026 (p. 151): '1' protestar dias corridos, '2' dias úteis, '3' não protestar, '4'/'5' fim falimentar, '8' negativação sem protesto, '9' cancelamento protesto automático "(somente válido p/ Código Movimento Remessa = '31')". |
+| Particularidades BB 240 (B1) | 36.3P: "O Banco do Brasil trata somente os códigos '1' […], '2' […], e '3' – Não protestar. No caso de carteira 31 ou carteira 11/17 modalidade Vinculada, se não informado nenhum código, o sistema assume automaticamente Protesto em 3 dias úteis. Negativação 8 = Negativação Sem Protesto". 37.3P: código 1 de 6 a 29 dias, 35º ou 40º dia corrido; código 2 no 3º, 4º ou 5º dia útil; código 3 zeros; código 8 de 01 a 99 dias. |
+| Santander H7815 V6 (S1) | Nota 25: 0 não protestar, 1 dias corridos, 2 dias úteis, 3 utilizar perfil beneficiário, 9 cancelamento de protesto automático. Notas 21/22: códigos de mora 5/6 (tolerância) com data maior que o vencimento; "Após esta data passará a ser cobrado" o juro. |
+| Itaú Cobrança FEBRABAN 240, jan/2017 (I1) | Nota 18: 0 sem instrução, 1 protestar dias corridos, 2 dias úteis, 3 não protestar, 7 negativar dias corridos, 8 não negativar. |
+| Itaú CNAB 400, jan/2017 | Nota 11: 10 não protestar, 34 protestar após XX dias corridos, 35 dias úteis, 66 entrada em negativação expressa, 67 não negativar; 18, 68 e 69 são instruções de alteração. Obs. (A): dias em 392-393; protesto e negativação no mesmo título não são aceitos (vale a negativação). |
+| Sicredi CNAB 240 (S3, portal, relido em 2026-12-03) | 36.3P: 1 protestar automaticamente, 3 não protestar/não negativar, 8 negativar automaticamente, 9 cancelar protesto automático/cancelar negativação; "Não é possível protestar e negativar um título ao mesmo tempo". 37.3P: 03 ou 04 = dias úteis, acima de 04 = dias corridos; 03-99 para 1 e 8, 00 para 3. |
+| Inter CNAB 400 V2.2 (IN1) | 157-159 "Campo em branco"; o manual não tem campo de protesto ou negativação. |
+| laravel-boleto (eduardokum, `Cnab400/Banco/Bradesco.php` e `Sicredi.php`) | **Implementação de terceiros, não manual.** Bradesco 400: 157-158 '06' e 159-160 dias, ou '00'/'00'. Sicredi 400: '06' + dias em 157-160; 193-205 zerado. |
+
+Inacessíveis em 2026-12-03: CAIXA 240 (laço de redirecionamento), Bradesco
+240/400 (HTTP 403, inclusive a cópia no TDN TOTVS), Sicredi 400 (HTTP 403),
+Sicoob cobrança 240 (o PDF obtido é só de pagamentos), BTG (só transcrição
+de terceiros). Para CAIXA, Bradesco, Sicoob e BTG 240 vale a C026 e a
+BoletoNetCore 3.0.1.562 (NaoProtestar '3', ProtestarDiasCorridos '1').
+
+Regras implementadas (`GeradorRemessa240.ProtestoSegmentoP`):
+
+| `TipoProtesto` | FEBRABAN (CAIXA, Bradesco, Sicoob, BTG) | BB | Santander | Itaú 240 | Sicredi 240 |
+| --- | --- | --- | --- | --- | --- |
+| sem `Protesto` | '3' | '3' | '0' | '0' (sem instrução) | '3' |
+| `Nenhum` | '3' | '3' | '0' | '3' | '3' |
+| `ProtestarDiasCorridos` | '1' + dias | '1' + dias (6-29, 35, 40) | '1' + dias | '1' + dias | '1' + dias (5-99; 3/4 seriam dias úteis) |
+| `NegativarDiasCorridos` | '8' + dias | '8' + dias | rejeitado | '7' + dias | '8' + dias (5-99) |
+| `CancelarInstrucao` | '9' só com movimento 31, senão rejeitado | rejeitado | '9' | rejeitado | '9' |
+
+Prazo 222-223 = '00' fora de protesto e negativação.
+
+CNAB 400 (`GeradorRemessa400`):
+
+| `TipoProtesto` | Itaú (157-158; dias 392-393) | Bradesco (157-160) | Sicredi (157-160 / 193-196) | BB (nota 09) | Inter |
+| --- | --- | --- | --- | --- | --- |
+| sem `Protesto` | branco | '0000' | zeros | '00' | — |
+| `Nenhum` | '10' | '0000' | zeros | '07' | aceito |
+| `ProtestarDiasCorridos` | '34' + dias | '06' + dias | '06' + dias / zeros | código próprio ou '06' + dias | rejeitado |
+| `NegativarDiasCorridos` | '66' + dias | rejeitado | zeros / '06' + dias (não reconferido) | rejeitado | rejeitado |
+| `CancelarInstrucao` | rejeitado | rejeitado | rejeitado | rejeitado | rejeitado |
+
+Santander 240, data de juros (`GeradorRemessa240.JurosSantander`): a data
+gravada é o último dia sem juros, `Juros.DataInicio` − 1 dia. No vencimento
+ou antes, vale o código 1/2 com o vencimento (nota 22). Depois, 5 no lugar
+de 1 e 6 no lugar de 2, com essa data. A nota 21 rotula 5/6 como "cobrar
+juros a partir de"; vale a regra do campo na nota 22 ("Após esta data").
