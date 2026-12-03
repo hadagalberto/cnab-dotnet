@@ -95,6 +95,175 @@ public class ProtestoTests
         Assert.Contains("movimento", erro.Message, StringComparison.Ordinal);
     }
 
+    // ------------------------------------------------------------------
+    // "Não protestar". Antes saía '0', fora do domínio C026 (e, no BB, um
+    // código ausente em carteira 31 ou 11/17 vinculada vira "Protesto em 3
+    // dias úteis", segundo as Particularidades 36.3P).
+    // ------------------------------------------------------------------
+
+    // TipoProtesto.Nenhum: '3' na C026, no BB, no Itaú (nota 18) e no
+    // Sicredi; '0' no Santander (nota 25). Prazo zerado: BB 37.3P "Para código
+    // '3' preencher com Zeros"; Sicredi 37.3P "00" para o código 3.
+    [Theory]
+    [InlineData(1, "3")]
+    [InlineData(33, "0")]
+    [InlineData(104, "3")]
+    [InlineData(208, "3")]
+    [InlineData(237, "3")]
+    [InlineData(341, "3")]
+    [InlineData(748, "3")]
+    [InlineData(756, "3")]
+    public void Nenhum_CodigoNaoProtestarEPrazoZerado(int banco, string codigo)
+    {
+        var p = SegmentoP(banco, new Protesto { Tipo = TipoProtesto.Nenhum, Dias = 10 });
+
+        Assert.Equal(codigo, Pos(p, 221, 221));
+        Assert.Equal("00", Pos(p, 222, 223));
+    }
+
+    // Sem Protesto no título: o Itaú tem '0' = sem instrução (nota 18), que
+    // deixa valer a instrução cadastrada na conta; o Santander tem '0' = não
+    // protestar (nota 25). Nos demais o domínio não tem "sem instrução", e a
+    // falta de protesto vira '3' (não protestar).
+    [Theory]
+    [InlineData(1, "3")]
+    [InlineData(33, "0")]
+    [InlineData(104, "3")]
+    [InlineData(208, "3")]
+    [InlineData(237, "3")]
+    [InlineData(341, "0")]
+    [InlineData(748, "3")]
+    [InlineData(756, "3")]
+    public void SemProtesto_CodigoDoDominio(int banco, string codigo)
+    {
+        var p = SegmentoP(banco, null);
+
+        Assert.Equal(codigo, Pos(p, 221, 221));
+        Assert.Equal("00", Pos(p, 222, 223));
+    }
+
+    // ------------------------------------------------------------------
+    // Protestar dias corridos: '1' em todos os domínios, prazo em 222-223.
+    // ------------------------------------------------------------------
+    [Theory]
+    [InlineData(1)]
+    [InlineData(33)]
+    [InlineData(104)]
+    [InlineData(208)]
+    [InlineData(237)]
+    [InlineData(341)]
+    [InlineData(748)]
+    [InlineData(756)]
+    public void ProtestarDiasCorridos_Codigo1EPrazo(int banco)
+    {
+        var p = SegmentoP(banco, new Protesto { Tipo = TipoProtesto.ProtestarDiasCorridos, Dias = 10 });
+
+        Assert.Equal("1", Pos(p, 221, 221));
+        Assert.Equal("10", Pos(p, 222, 223));
+    }
+
+    // BB 37.3P: "Para código '1' – é possível, de 6 a 29 dias, 35º, 40º, dia
+    // corrido".
+    [Theory]
+    [InlineData(6)]
+    [InlineData(29)]
+    [InlineData(35)]
+    [InlineData(40)]
+    public void BB_ProtestarDiasCorridos_PrazosAceitos(int dias)
+    {
+        var p = SegmentoP(1, new Protesto { Tipo = TipoProtesto.ProtestarDiasCorridos, Dias = dias });
+
+        Assert.Equal("1", Pos(p, 221, 221));
+        Assert.Equal(dias.ToString("00", System.Globalization.CultureInfo.InvariantCulture), Pos(p, 222, 223));
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(30)]
+    [InlineData(45)]
+    public void BB_ProtestarDiasCorridos_PrazoForaDoManual_Rejeitado(int dias)
+    {
+        var erro = Assert.Throws<ArgumentException>(() =>
+            SegmentoP(1, new Protesto { Tipo = TipoProtesto.ProtestarDiasCorridos, Dias = dias }));
+        Assert.Contains("6 a 29", erro.Message, StringComparison.Ordinal);
+    }
+
+    // Sicredi, portal 37.3P: prazo 03 ou 04 significa dias úteis; acima de 04,
+    // dias corridos. Um pedido em dias corridos com 3 ou 4 dias mudaria de
+    // sentido no banco.
+    [Theory]
+    [InlineData(TipoProtesto.ProtestarDiasCorridos, 3)]
+    [InlineData(TipoProtesto.ProtestarDiasCorridos, 4)]
+    [InlineData(TipoProtesto.NegativarDiasCorridos, 4)]
+    public void Sicredi_Prazo3ou4DiasCorridos_Rejeitado(TipoProtesto tipo, int dias)
+    {
+        var erro = Assert.Throws<ArgumentException>(() => SegmentoP(748, new Protesto { Tipo = tipo, Dias = dias }));
+        Assert.Contains("dias úteis", erro.Message, StringComparison.Ordinal);
+    }
+
+    // ------------------------------------------------------------------
+    // Negativação. Antes saía '9' (cancelamento de protesto automático).
+    // ------------------------------------------------------------------
+
+    // '8' = negativação sem protesto na C026, no BB (36.3P) e no Sicredi
+    // (36.3P "8 - Negativar automaticamente"). BB 37.3P: código 8 com
+    // movimento 01, "preencher de 01 a 99 dias".
+    [Theory]
+    [InlineData(1)]
+    [InlineData(104)]
+    [InlineData(208)]
+    [InlineData(237)]
+    [InlineData(748)]
+    [InlineData(756)]
+    public void Negativar_Codigo8EPrazo(int banco)
+    {
+        var p = SegmentoP(banco, new Protesto { Tipo = TipoProtesto.NegativarDiasCorridos, Dias = 15 });
+
+        Assert.Equal("8", Pos(p, 221, 221));
+        Assert.Equal("15", Pos(p, 222, 223));
+    }
+
+    // Itaú nota 18: '7' = negativar dias corridos. O '8' do Itaú é "não
+    // negativar", o contrário do '8' da FEBRABAN.
+    [Fact]
+    public void Itau_Negativar_Codigo7()
+    {
+        var p = SegmentoP(341, new Protesto { Tipo = TipoProtesto.NegativarDiasCorridos, Dias = 15 });
+
+        Assert.Equal("7", Pos(p, 221, 221));
+        Assert.Equal("15", Pos(p, 222, 223));
+    }
+
+    // Santander nota 25 não tem código de negativação.
+    [Fact]
+    public void Santander_Negativar_Rejeitado()
+    {
+        var erro = Assert.Throws<ArgumentException>(() =>
+            SegmentoP(33, new Protesto { Tipo = TipoProtesto.NegativarDiasCorridos, Dias = 15 }));
+        Assert.Contains("nota 25", erro.Message, StringComparison.Ordinal);
+    }
+
+    // Os golden files 240 não têm protesto. O byte 221 do segmento P foi
+    // editado à mão de '0' para '3' (C026 "Não Protestar") onde o domínio não
+    // tem '0'; Santander ('0' = não protestar, nota 25) e Itaú ('0' = sem
+    // instrução, nota 18) ficam com '0'. Prazo 222-223 segue "00".
+    [Theory]
+    [InlineData("001_cobranca_240.rem", "300")]
+    [InlineData("bb_cobranca.rem", "300")]
+    [InlineData("033_cobranca_240.rem", "000")]
+    [InlineData("104_cobranca_240.rem", "300")]
+    [InlineData("208_cobranca_240.rem", "300")]
+    [InlineData("237_cobranca_240.rem", "300")]
+    [InlineData("341_cobranca_240.rem", "000")]
+    [InlineData("748_cobranca_240.rem", "300")]
+    [InlineData("756_cobranca_240.rem", "300")]
+    public void Golden240_SemProtesto_ByteDoManual(string arquivo, string esperado)
+    {
+        var linhas = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Golden", arquivo)).Split("\r\n");
+        var p = linhas.Single(l => l.Length == 240 && l[7] == '3' && l[13] == 'P');
+        Assert.Equal(esperado, p.Substring(220, 3));
+    }
+
     private static Protesto Cancelar() => new() { Tipo = TipoProtesto.CancelarInstrucao, Dias = 0 };
 
     private static Remessa240 Remessa(int banco, Protesto? protesto, int movimento = 1)

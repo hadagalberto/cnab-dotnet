@@ -235,13 +235,21 @@ public sealed record Desconto
 /// <summary>Modo de instrução de protesto/negativação.</summary>
 public enum TipoProtesto
 {
-    /// <summary>Sem instrução de protesto (código 0/3 dos manuais).</summary>
+    /// <summary>
+    /// Não protestar. CNAB 240: '3' (FEBRABAN C026, BB, Itaú nota 18,
+    /// Sicredi) ou '0' (Santander nota 25). Sem <see cref="Titulo.Protesto"/>,
+    /// o Itaú recebe '0' (sem instrução) e os demais o mesmo código de "não
+    /// protestar".
+    /// </summary>
     Nenhum,
 
-    /// <summary>Protestar após N dias corridos do vencimento (código 1).</summary>
+    /// <summary>Protestar após N dias corridos do vencimento (CNAB 240: código '1').</summary>
     ProtestarDiasCorridos,
 
-    /// <summary>Negativar (Serasa) após N dias (código 9, conforme manuais recentes).</summary>
+    /// <summary>
+    /// Negativar após N dias corridos. CNAB 240: '8' (FEBRABAN C026, BB,
+    /// Sicredi) ou '7' (Itaú nota 18); o Santander não tem o código e rejeita.
+    /// </summary>
     NegativarDiasCorridos,
 
     /// <summary>

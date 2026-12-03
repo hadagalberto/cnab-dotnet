@@ -912,6 +912,9 @@ public static class GeradorRemessa240
     /// <item>Demais (FEBRABAN C026): '9' só com movimento 31, como a nota
     /// exige; com outro movimento, rejeitado.</item>
     /// </list>
+    /// Não protestar saía '0' (fora da C026) e negativar saía '9'
+    /// (cancelamento); os códigos de cada domínio estão abaixo. O prazo só é
+    /// gravado para protesto e negativação.
     /// </summary>
     private static (int Codigo, int Dias) ProtestoSegmentoP(int banco, int movimento, Protesto? protesto)
     {
@@ -932,16 +935,46 @@ public static class GeradorRemessa240
             };
         }
 
-        var codigo = protesto?.Tipo switch
+        return protesto?.Tipo switch
         {
-            null => 0,
-            TipoProtesto.Nenhum => 0,
-            TipoProtesto.ProtestarDiasCorridos => 1,
-            TipoProtesto.NegativarDiasCorridos => 9,
-            _ => 0,
+            // Sem instrução: o Itaú tem '0' (nota 18); o Santander, '0' = não
+            // protestar (nota 25). Os outros domínios não têm "sem instrução":
+            // '3' = não protestar.
+            null => (banco is 33 or 341 ? 0 : 3, 0),
+            TipoProtesto.Nenhum => (banco == 33 ? 0 : 3, 0),
+            TipoProtesto.ProtestarDiasCorridos => (1, PrazoProtesto(banco, protesto.Dias)),
+            TipoProtesto.NegativarDiasCorridos => banco switch
+            {
+                // Itaú nota 18: '7' negativar dias corridos ('8' é "não negativar").
+                341 => (7, protesto.Dias),
+                33 => throw new ArgumentException(
+                    "Santander não tem código de negativação no segmento P (H7815 nota 25: 0, 1, 2, 3 ou 9).",
+                    nameof(protesto)),
+                // C026, BB 36.3P e Sicredi 36.3P: '8' = negativação sem protesto.
+                _ => (8, PrazoProtesto(banco == 1 ? 0 : banco, protesto.Dias)),
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(protesto), protesto.Tipo, "Tipo de protesto desconhecido."),
         };
-        return (codigo, protesto?.Dias ?? 0);
     }
+
+    /// <summary>
+    /// Prazo em dias corridos (37.3P). BB, Particularidades 37.3P: "Para
+    /// código '1' – é possível, de 6 a 29 dias, 35º, 40º, dia corrido" (para
+    /// negativação, de 01 a 99: o chamador passa banco 0). Sicredi, portal
+    /// 37.3P: 03 ou 04 são lidos como dias úteis, então um prazo em dias
+    /// corridos precisa ser maior que 4. Outros bancos: o prazo validado em
+    /// <see cref="Protesto.Validar"/> (3 a 99).
+    /// </summary>
+    private static int PrazoProtesto(int banco, int dias) => banco switch
+    {
+        1 when dias is not ((>= 6 and <= 29) or 35 or 40) => throw new ArgumentException(
+            $"BB aceita protesto em dias corridos de 6 a 29, 35 ou 40 dias (Particularidades 37.3P); informado: {dias}.",
+            nameof(dias)),
+        748 when dias is 3 or 4 => throw new ArgumentException(
+            $"Sicredi lê prazo 03 ou 04 como dias úteis (portal, 37.3P); para dias corridos informe de 5 a 99. Informado: {dias}.",
+            nameof(dias)),
+        _ => dias,
+    };
 
     /// <summary>
     /// Código da carteira do segmento P (posição 58, campo 14.3P). Antes era o
