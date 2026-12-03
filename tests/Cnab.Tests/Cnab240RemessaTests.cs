@@ -279,6 +279,18 @@ public class Cnab240RemessaTests
         Assert.Equal('7', linhas.Single(l => l.Length == 240 && l[13] == 'P')[57]);
     }
 
+    [Fact]
+    public void GoldenBb_TituloSemJuros_CodigoIsento()
+    {
+        // bb_cobranca.rem não tem juros. FEBRABAN 240 V10.9, 27.3P/C018, e
+        // Particularidades BB 27.3P: '1' valor por dia, '2' taxa mensal,
+        // '3' isento. O byte 118 do P foi editado à mão de '0' (fora do
+        // domínio) para '3'; data 119-126 e valor 127-141 seguem zerados.
+        var linhas = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Golden", "bb_cobranca.rem")).Split("\r\n");
+        var p = linhas.Single(l => l.Length == 240 && l[13] == 'P');
+        Assert.Equal("3" + new string('0', 23), p.Substring(117, 24));
+    }
+
     private static Remessa240 RemessaBbConvenio7()
     {
         // Convênio de 7 posições: nosso número = convênio (7) + sequencial (10),

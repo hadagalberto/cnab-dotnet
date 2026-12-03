@@ -382,6 +382,7 @@ public static class GeradorRemessa240
             titulo.Validar();
             sequencial++;
             var movimento = remessa.Opcoes.CodigoMovimentoRemessa;
+            var juros = JurosSegmentoP(remessa.Banco.Codigo, titulo);
 
             var p = new SegmentoP240
             {
@@ -407,9 +408,9 @@ public static class GeradorRemessa240
                 Especie = OpcoesGeracao240.CodigoEspecie(remessa, titulo.Especie),
                 Aceite = titulo.Aceite ? "S" : "N",
                 DataEmissao = titulo.DataEmissao,
-                CodigoJurosMora = titulo.Juros is null ? 0 : titulo.Juros.Tipo == TipoJuros.ValorDiario ? 1 : 2,
+                CodigoJurosMora = juros.Codigo,
                 DataJurosMora = titulo.Juros?.DataInicio,
-                ValorJurosMora = titulo.Juros?.Valor,
+                ValorJurosMora = juros.Valor,
                 CodigoDesconto = titulo.Desconto is null ? 0 : 1,
                 DataDesconto = titulo.Desconto?.DataLimite,
                 ValorDesconto = titulo.Desconto?.Valor,
@@ -763,6 +764,7 @@ public static class GeradorRemessa240
             _ => throw new ArgumentException(
                 "Nosso número Santander deve ter 12 dígitos (sem DV) ou 13 com DV válido.", "NossoNumero"),
         };
+        var juros = JurosSegmentoP(remessa.Banco.Codigo, titulo);
         return new SegmentoPSantander240
         {
             Banco = remessa.Banco.Codigo,
@@ -784,9 +786,9 @@ public static class GeradorRemessa240
             Especie = OpcoesGeracao240.CodigoEspecie(remessa, titulo.Especie),
             Aceite = "N",
             DataEmissao = titulo.DataEmissao,
-            CodigoJurosMora = titulo.Juros is null ? 0 : titulo.Juros.Tipo == TipoJuros.ValorDiario ? 1 : 2,
+            CodigoJurosMora = juros.Codigo,
             DataJurosMora = titulo.Juros?.DataInicio,
-            ValorJurosMora = titulo.Juros?.Valor,
+            ValorJurosMora = juros.Valor,
             CodigoDesconto = titulo.Desconto is null ? 0 : 1,
             DataDesconto = titulo.Desconto?.DataLimite,
             ValorDesconto = titulo.Desconto?.Valor,
@@ -838,12 +840,60 @@ public static class GeradorRemessa240
             TipoRegistro = Codigos240.Detalhe,
             Sequencial = sequencial,
             CodigoMovimento = movimento,
-            CodigoMulta = titulo.Multa is null ? string.Empty : titulo.Multa.Tipo == TipoMulta.Valor ? "1" : "2",
+            // G073: '1' valor fixo, '2' percentual. Sem multa (R emitido só por
+            // mensagens), '0': BB 14.3R "Caso não tenha multa, informar '0'";
+            // Itaú nota 31 "0 – não registra a multa". Antes saía em branco.
+            CodigoMulta = titulo.Multa is null ? "0" : titulo.Multa.Tipo == TipoMulta.Valor ? "1" : "2",
             DataMulta = titulo.Multa?.DataInicio,
             ValorMulta = titulo.Multa?.Valor,
             Mensagem3 = titulo.Instrucoes.Count > 0 ? titulo.Instrucoes[0] : string.Empty,
             Mensagem4 = titulo.Instrucoes.Count > 1 ? titulo.Instrucoes[1] : string.Empty,
         };
+
+    /// <summary>
+    /// Código (27.3P, posição 118) e valor (29.3P, 127-141) dos juros de mora
+    /// do segmento P.
+    /// </summary>
+    /// <remarks>
+    /// FEBRABAN 240 V10.9, nota C018 (p. 150): '1' = valor por dia,
+    /// '2' = taxa mensal, '3' = isento. Não há código de taxa diária: antes,
+    /// <see cref="TipoJuros.PercentualDiario"/> saía com '2', isto é, 0,1% ao
+    /// dia era declarado ao banco como 0,1% ao mês (30 vezes menos juros).
+    /// Regras:
+    /// <list type="bullet">
+    /// <item>Valor por dia: '1' com o valor.</item>
+    /// <item>Percentual diário: '1' com o valor por dia em reais
+    /// (<see cref="ConversaoJuros.ValorDiarioEmReais"/>). Converter a taxa
+    /// diária em mensal (× 30) não é regra do manual FEBRABAN e perderia
+    /// precisão no campo de 2 decimais; o valor por dia é exato ao centavo.</item>
+    /// <item>Percentual mensal: '2' com o percentual, exceto Santander e Itaú.
+    /// Santander (H7815 V6): a tabela diz 2 decimais em 127-141, mas a nota 18
+    /// diz 5 decimais para "taxa de juros"; para não depender de qual vale, a
+    /// taxa vai como valor por dia ('1', nota 21). Itaú (jan/2017, p. 9):
+    /// 118 é complemento '0' e 127-141 é "valor de mora por dia de atraso",
+    /// então todo percentual vira reais por dia.</item>
+    /// <item>Sem juros: '3' (isento; BB 27.3P, Santander nota 21, Sicredi
+    /// 27.3P). Itaú grava '0' (complemento). Sicoob mantém '0': o leiaute do
+    /// Sicoob não pôde ser conferido e a BoletoNetCore grava '0'.</item>
+    /// </list>
+    /// </remarks>
+    /// <param name="banco">Código do banco.</param>
+    /// <param name="titulo">Título.</param>
+    /// <returns>Código C018 e valor para 127-141 (nulo quando isento).</returns>
+    private static (int Codigo, decimal? Valor) JurosSegmentoP(int banco, Titulo titulo)
+    {
+        if (titulo.Juros is not { } juros)
+        {
+            return (banco is 341 or 756 ? 0 : 3, null);
+        }
+
+        return juros.Tipo switch
+        {
+            TipoJuros.ValorDiario => (1, juros.Valor),
+            TipoJuros.PercentualMensal when banco is not (33 or 341) => (2, juros.Valor),
+            _ => (1, ConversaoJuros.ValorDiarioEmReais(titulo)),
+        };
+    }
 
     private static int CodigoProtesto(Protesto? protesto) => protesto?.Tipo switch
     {

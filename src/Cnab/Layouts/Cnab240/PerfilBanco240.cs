@@ -270,6 +270,7 @@ public sealed record PerfilBanco240
         AjustesSegmentoP =
         [
             new(118, 1, "0", "Itaú: posição 118 = complemento de registro, zero."),
+            new(142, 1, "0", "Itaú: posição 142 = complemento de registro, zero (não há código de desconto)."),
             new(225, 2, "00", "Itaú: número de dias para baixa 225-226, numérico."),
             new(227, 13, new string('0', 13), "Itaú: complemento 227-239 = zeros."),
         ],

@@ -171,7 +171,7 @@ public static class GeradorRemessa400
                 ControleParticipante = titulo.NumeroDocumento,
                 CondicaoEmissao = remessa.CondicaoEmissaoBradesco,
                 IdentificativoMulta = titulo.Multa is null ? 0 : 2,
-                PercentualMulta = titulo.Multa is { Tipo: TipoMulta.Percentual } multa ? multa.Valor : 0m,
+                PercentualMulta = MultaPercentualBradesco(titulo),
                 NossoNumero = nossoNumero,
                 CodigoOcorrencia = remessa.CodigoMovimentoEntrada,
                 NumeroDocumento = titulo.NumeroDocumento,
@@ -294,7 +294,14 @@ public static class GeradorRemessa400
                 DataInicioMulta = titulo.Multa is null ? Zeros(8) : DataAnsi(titulo.Multa.DataInicio),
                 NossoNumero = nossoNumero,
                 DataInstrucao = DataAnsi(remessa.DataGeracao),
-                TipoJuros = titulo.Juros?.Tipo is TipoJuros.ValorDiario ? "A" : "B",
+                // Posição 19: "A" = 161-173 em reais, "B" = percentual. Todo
+                // juro vai como "A" com o valor por dia em reais: o percentual
+                // era gravado cru tanto para taxa diária quanto mensal, então
+                // uma das duas saía 30 vezes errada. O manual CNAB 400 do
+                // Sicredi não pôde ser aberto (HTTP 403 em 2026-12-03);
+                // BoletoNetCore e br_boleto tratam "B" como taxa diária. O tipo
+                // "A" não depende dessa leitura. Sem juros, mantém "B" com zero.
+                TipoJuros = titulo.Juros is null ? "B" : "A",
                 TipoMulta = titulo.Multa?.Tipo is TipoMulta.Valor ? "A" : "B",
                 DescontoAntecipacao = 0m,
                 MultaPercentual = titulo.Multa is { Tipo: TipoMulta.Percentual } multa ? multa.Valor : 0m,
@@ -308,10 +315,7 @@ public static class GeradorRemessa400
                 DataEmissao = titulo.DataEmissao,
                 InstrucaoProtesto = protesto ? 6 : 0,
                 DiasProtesto = protesto ? titulo.Protesto!.Dias : 0,
-                // O Sicredi informa o tipo de juros na posição 19 (TipoJuros),
-                // então o valor segue como informado (item 2 do plano 2026-12
-                // não se aplica ao Sicredi).
-                JurosDia = titulo.Juros?.Valor ?? 0m,
+                JurosDia = JurosDiarioEmReais(titulo),
                 DataLimiteDesconto = titulo.Desconto?.DataLimite,
                 Desconto = titulo.Desconto?.Valor ?? 0m,
                 InstrucaoNegativacao = titulo.Protesto?.Tipo is TipoProtesto.NegativarDiasCorridos ? 6 : 0,
@@ -564,34 +568,34 @@ public static class GeradorRemessa400
     };
 
     /// <summary>
-    /// Converte os juros do domínio para o valor em reais por dia exigido
-    /// pelos campos de mora diária dos registros CNAB 400 que não têm código
-    /// de tipo de juros: Itaú 161-173 ("valor de mora por dia de atraso",
-    /// 9(11)V9(2), nota 12 do manual Itaú CNAB 400 de janeiro/2017) e
-    /// Bradesco 161-173. Percentuais são calculados sobre o valor do título;
-    /// o percentual mensal é dividido por 30 (mês comercial). Arredondamento
-    /// comercial (afastado de zero) em 2 casas. Item 2 do plano 2026-12.
+    /// Percentual de multa do Bradesco CNAB 400 (66 = "2" considera o
+    /// percentual de 67-70). O layout não tem campo de multa em valor; antes
+    /// uma multa em reais saía com "2" e 0,00%, ou seja, sem multa. A
+    /// BoletoNetCore também só grava percentual nesse layout.
+    /// </summary>
+    /// <param name="titulo">Título com multa opcional.</param>
+    /// <returns>Percentual da multa, ou zero sem multa.</returns>
+    /// <exception cref="ArgumentException">Multa em valor fixo.</exception>
+    private static decimal MultaPercentualBradesco(Titulo titulo) => titulo.Multa switch
+    {
+        null => 0m,
+        { Tipo: TipoMulta.Percentual } multa => multa.Valor,
+        _ => throw new ArgumentException(
+            "Bradesco CNAB 400 só aceita multa percentual (posições 66-70); "
+                + $"informe a multa do título {titulo.NumeroDocumento} como percentual.",
+            nameof(titulo)),
+    };
+
+    /// <summary>
+    /// Valor em reais por dia exigido pelos campos de mora diária dos
+    /// registros CNAB 400 que não têm código de tipo de juros: Itaú 161-173
+    /// ("valor de mora por dia de atraso", 9(11)V9(2), nota 12 do manual Itaú
+    /// CNAB 400 de janeiro/2017), Bradesco 161-173 e BB 161-173. Conversão em
+    /// <see cref="ConversaoJuros.ValorDiarioEmReais"/> (item 2 do plano 2026-12).
     /// </summary>
     /// <param name="titulo">Título com juros opcionais.</param>
     /// <returns>Valor em reais por dia de atraso, ou zero sem juros.</returns>
-    internal static decimal JurosDiarioEmReais(Titulo titulo)
-    {
-        if (titulo.Juros is not { } juros)
-        {
-            return 0m;
-        }
-
-        var diario = juros.Tipo switch
-        {
-            TipoJuros.ValorDiario => juros.Valor,
-            TipoJuros.PercentualDiario => titulo.Valor * juros.Valor / 100m,
-            TipoJuros.PercentualMensal => titulo.Valor * juros.Valor / 100m / 30m,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(titulo), juros.Tipo, "Tipo de juros sem conversão para valor diário."),
-        };
-
-        return decimal.Round(diario, 2, MidpointRounding.AwayFromZero);
-    }
+    internal static decimal JurosDiarioEmReais(Titulo titulo) => ConversaoJuros.ValorDiarioEmReais(titulo);
 
     private static string novoNumeroSemDv(string nossoNumeroComDv, int tamanho) =>
         novoNumeroDv(nossoNumeroComDv).Length == 0

@@ -127,16 +127,29 @@ public enum EspecieDocumento
     Outros,
 }
 
-/// <summary>Tipo de cobrança de juros de mora (FEBRABAN: valor diário, taxa diária ou taxa mensal).</summary>
+/// <summary>
+/// Tipo de cobrança de juros de mora. Os layouts não têm todos os tipos: o
+/// CNAB 240 FEBRABAN (nota C018) só conhece valor por dia ('1') e taxa mensal
+/// ('2'), e vários campos CNAB 400 só aceitam valor por dia. Quando o banco
+/// não tem código para o tipo pedido, o gerador grava o valor equivalente em
+/// reais por dia (percentual sobre o valor do título; mensal ÷ 30; 2 casas,
+/// arredondamento comercial). Ver docs/layouts.md, "Juros, multa e desconto".
+/// </summary>
 public enum TipoJuros
 {
-    /// <summary>Valor fixo por dia de atraso (código A nos manuais).</summary>
+    /// <summary>Valor fixo em reais por dia de atraso.</summary>
     ValorDiario,
 
-    /// <summary>Percentual ao dia (código B).</summary>
+    /// <summary>
+    /// Percentual ao dia sobre o valor do título. Não há código de taxa diária
+    /// na FEBRABAN: é gravado como valor em reais por dia.
+    /// </summary>
     PercentualDiario,
 
-    /// <summary>Percentual ao mês (código B, base mensal).</summary>
+    /// <summary>
+    /// Percentual ao mês sobre o valor do título. Gravado como taxa mensal
+    /// onde o banco tem esse código; senão, como valor por dia (÷ 30).
+    /// </summary>
     PercentualMensal,
 }
 
