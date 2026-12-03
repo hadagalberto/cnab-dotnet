@@ -103,6 +103,7 @@ public static class GeradorEntrada
                 DvConta = entrada.DvConta ?? string.Empty,
                 DvAgenciaConta = entrada.DvAgenciaConta ?? string.Empty,
             },
+            DadosCooperativa = entrada.DadosCooperativa,
         };
     }
 
@@ -142,6 +143,19 @@ public static class GeradorEntrada
                         Cep = endereco.Cep,
                     },
                 },
+                Juros = atual.Juros,
+                Multa = atual.Multa,
+                Desconto = atual.Desconto,
+                Abatimento = atual.Abatimento,
+                Protesto = atual.Protesto,
+                SacadorAvalista = atual.SacadorAvalista is { } sacador
+                    ? new SacadorAvalista
+                    {
+                        Nome = Exigir(sacador.Nome, $"{prefixo}.sacadorAvalista.nome"),
+                        Documento = new DocumentoFiscal(Exigir(sacador.Documento, $"{prefixo}.sacadorAvalista.documento")),
+                    }
+                    : null,
+                Instrucoes = atual.Instrucoes ?? [],
             });
         }
 

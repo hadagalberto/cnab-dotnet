@@ -62,6 +62,12 @@ public sealed class EntradaCedente
 
     /// <summary>DV agência/conta, quando o banco usar campo único.</summary>
     public string? DvAgenciaConta { get; set; }
+
+    /// <summary>
+    /// Sicredi e Sicoob: cooperativa, posto e código do beneficiário/cliente,
+    /// usados no DV do nosso número.
+    /// </summary>
+    public DadosCooperativa? DadosCooperativa { get; set; }
 }
 
 /// <summary>Título no JSON de entrada.</summary>
@@ -90,6 +96,37 @@ public sealed class EntradaTitulo
 
     /// <summary>Pagador/sacado.</summary>
     public EntradaPagador? Pagador { get; set; }
+
+    /// <summary>Juros de mora (tipo, valor e data de início).</summary>
+    public Juros? Juros { get; set; }
+
+    /// <summary>Multa por atraso (tipo, valor e data de início).</summary>
+    public Multa? Multa { get; set; }
+
+    /// <summary>Desconto até a data limite.</summary>
+    public Desconto? Desconto { get; set; }
+
+    /// <summary>Valor do abatimento.</summary>
+    public decimal? Abatimento { get; set; }
+
+    /// <summary>Instrução de protesto/negativação.</summary>
+    public Protesto? Protesto { get; set; }
+
+    /// <summary>Sacador/avalista (emitente original do título).</summary>
+    public EntradaSacador? SacadorAvalista { get; set; }
+
+    /// <summary>Mensagens/instruções livres para o boleto.</summary>
+    public IReadOnlyList<string>? Instrucoes { get; set; }
+}
+
+/// <summary>Sacador/avalista no JSON de entrada.</summary>
+public sealed class EntradaSacador
+{
+    /// <summary>Nome/razão social.</summary>
+    public string? Nome { get; set; }
+
+    /// <summary>CPF ou CNPJ.</summary>
+    public string? Documento { get; set; }
 }
 
 /// <summary>Pagador no JSON de entrada.</summary>

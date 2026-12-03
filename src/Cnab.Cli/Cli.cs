@@ -73,7 +73,9 @@ public static class Cli
           --json                 Saída JSON em 'parse'.
           --bank <código>        Código do banco (001, 033, 104, 237, 341, 748, 756, 077, 208).
           --layout <240|400>     Layout da remessa em 'generate'.
-          --output <arquivo>     Grava a remessa gerada em arquivo.
+          --output <arquivo>     Grava a remessa gerada em arquivo (não substitui
+                                 um arquivo existente sem --force).
+          --force                Substitui o arquivo de --output se ele existir.
           --lf                   Usa LF em vez de CRLF na remessa gerada.
           --help, -h             Mostra esta ajuda.
           --version              Mostra a versão.
@@ -146,6 +148,9 @@ public static class Cli
         /// <summary>Layout informado em --layout, quando houver.</summary>
         public int? Layout { get; private init; }
 
+        /// <summary>Alternância --force: substitui o arquivo de --output.</summary>
+        public bool Forcar { get; private init; }
+
         /// <summary>Caminho de saída informado em --output, quando houver.</summary>
         public string? Saida { get; private init; }
 
@@ -160,6 +165,7 @@ public static class Cli
             string? alvo = null;
             var json = false;
             var lf = false;
+            var forcar = false;
             int? banco = null;
             int? layout = null;
             string? saida = null;
@@ -175,6 +181,10 @@ public static class Cli
                 else if (argumento == "--lf")
                 {
                     lf = true;
+                }
+                else if (argumento == "--force")
+                {
+                    forcar = true;
                 }
                 else if (argumento.StartsWith("--", StringComparison.Ordinal))
                 {
@@ -253,6 +263,7 @@ public static class Cli
                 Alvo = alvo,
                 Json = json,
                 Lf = lf,
+                Forcar = forcar,
                 Banco = banco,
                 Layout = layout,
                 Saida = saida,

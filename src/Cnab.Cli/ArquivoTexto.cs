@@ -107,12 +107,19 @@ public static class ArquivoTexto
     /// Grava bytes convertendo qualquer falha de E/S ou de caminho em erro de
     /// dados da CLI (código 1), nunca em exceção não capturada.
     /// </summary>
+    /// <remarks>
+    /// A gravação é atômica: os bytes vão para um arquivo temporário na mesma
+    /// pasta, que só então substitui o destino. Uma falha no meio nunca deixa
+    /// uma remessa truncada no caminho final.
+    /// </remarks>
     /// <param name="caminho">Caminho de destino.</param>
     /// <param name="bytes">Bytes a gravar.</param>
+    /// <param name="sobrescrever">Substitui um arquivo existente (opção --force).</param>
     /// <param name="erro">Mensagem amigável quando falha.</param>
     /// <returns><see langword="true"/> quando a gravação termina com sucesso.</returns>
-    public static bool TentarGravar(string? caminho, byte[] bytes, out string erro)
+    public static bool TentarGravar(string? caminho, byte[] bytes, bool sobrescrever, out string erro)
     {
+        string? temporario = null;
         try
         {
             if (string.IsNullOrWhiteSpace(caminho))
@@ -120,7 +127,16 @@ public static class ArquivoTexto
                 throw new ArgumentException("O caminho não pode ser vazio.", nameof(caminho));
             }
 
-            File.WriteAllBytes(caminho, bytes);
+            if (!sobrescrever && File.Exists(caminho))
+            {
+                erro = $"O arquivo '{caminho}' já existe; use --force para substituí-lo.";
+                return false;
+            }
+
+            temporario = $"{caminho}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllBytes(temporario, bytes);
+            File.Move(temporario, caminho, overwrite: sobrescrever);
+            temporario = null;
             erro = string.Empty;
             return true;
         }
@@ -128,6 +144,20 @@ public static class ArquivoTexto
         {
             erro = $"Não foi possível gravar '{caminho}': {ex.Message}";
             return false;
+        }
+        finally
+        {
+            if (temporario is not null)
+            {
+                try
+                {
+                    File.Delete(temporario);
+                }
+                catch (Exception ex) when (EhFalhaDeArquivo(ex))
+                {
+                    // O temporário fica para trás; o destino não foi tocado.
+                }
+            }
         }
     }
 

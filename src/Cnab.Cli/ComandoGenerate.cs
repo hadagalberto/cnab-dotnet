@@ -44,7 +44,7 @@ public static class ComandoGenerate
                 return ResultadoCli.Arquivo(bytes, string.Empty);
             }
 
-            if (!ArquivoTexto.TentarGravar(opcoes.Saida, bytes, out var erroGravacao))
+            if (!ArquivoTexto.TentarGravar(opcoes.Saida, bytes, opcoes.Forcar, out var erroGravacao))
             {
                 return ResultadoCli.Erro(erroGravacao);
             }
