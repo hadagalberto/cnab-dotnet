@@ -1,6 +1,7 @@
 namespace Cnab.Tests;
 
 using Cnab.Layouts.Cnab240;
+using Cnab.Layouts.Cnab400;
 using Cnab.Modelo;
 using Xunit;
 
@@ -262,6 +263,108 @@ public class ProtestoTests
         var linhas = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Golden", arquivo)).Split("\r\n");
         var p = linhas.Single(l => l.Length == 240 && l[7] == '3' && l[13] == 'P');
         Assert.Equal(esperado, p.Substring(220, 3));
+    }
+
+    // ==================================================================
+    // CNAB 400: instruções de protesto no registro de transação.
+    // ==================================================================
+
+    // Itaú CNAB 400 (jan/2017), nota 11: 34 "PROTESTAR APÓS XX DIAS
+    // CORRIDOS DO VENCIMENTO", 66 "ENTRADA EM NEGATIVAÇÃO EXPRESSA", 10 "NÃO
+    // PROTESTAR"; obs. (A): "Informar a quantidade de dias nas posições 392 a
+    // 393", usada "para as instruções de negativação expressa e protesto".
+    // Antes o prazo ia para 392-393 mas a instrução ficava em branco: o
+    // pedido de protesto se perdia.
+    [Theory]
+    [InlineData(TipoProtesto.ProtestarDiasCorridos, 10, "34", "10")]
+    [InlineData(TipoProtesto.NegativarDiasCorridos, 15, "66", "15")]
+    [InlineData(TipoProtesto.Nenhum, 10, "10", "00")]
+    public void Itau400_InstrucaoEPrazo(TipoProtesto tipo, int dias, string instrucao, string prazo)
+    {
+        var d = Detalhe400(341, new Protesto { Tipo = tipo, Dias = dias });
+
+        Assert.Equal(instrucao, Pos(d, 157, 158));
+        Assert.Equal(prazo, Pos(d, 392, 393));
+    }
+
+    // Sem protesto no título: a instrução segue em branco (a nota 11 não tem
+    // código "00"; o golden 341_cobranca_400.rem tem brancos) e o prazo zerado.
+    [Fact]
+    public void Itau400_SemProtesto_InstrucaoEmBranco()
+    {
+        var d = Detalhe400(341, null);
+
+        Assert.Equal("  ", Pos(d, 157, 158));
+        Assert.Equal("00", Pos(d, 392, 393));
+    }
+
+    // Bradesco 400: o manual (4008.524.0121) deu HTTP 403 em 2026-12-03. A
+    // fonte é a implementação laravel-boleto (Cnab400/Banco/Bradesco.php):
+    // 157-158 = '06' (INSTRUCAO_PROTESTAR_XX) e 159-160 = dias, ou '00'/'00'
+    // sem instrução. Antes saía '06' para qualquer Protesto (inclusive
+    // Nenhum, negativar e cancelar) e o prazo não era gravado.
+    [Theory]
+    [InlineData(TipoProtesto.ProtestarDiasCorridos, "0610")]
+    [InlineData(TipoProtesto.Nenhum, "0000")]
+    public void Bradesco400_InstrucaoEPrazo(TipoProtesto tipo, string esperado)
+    {
+        var d = Detalhe400(237, new Protesto { Tipo = tipo, Dias = 10 });
+
+        Assert.Equal(esperado, Pos(d, 157, 160));
+    }
+
+    // Sicredi 400: protesto '06' + dias em 157-160 (BoletoNetCore e
+    // laravel-boleto). Portal Sicredi 240, 36.3P: "Não é possível protestar e
+    // negativar um título ao mesmo tempo". Antes negativar gravava também o
+    // protesto. Os campos de negativação 193-196 vêm da leitura original do
+    // manual CNAB 400 v2.1 (HTTP 403 em 2026-12-03, não reconferido); a
+    // asserção independente aqui é só 157-160 zerado.
+    [Theory]
+    [InlineData(TipoProtesto.ProtestarDiasCorridos, "0610", "0000")]
+    [InlineData(TipoProtesto.NegativarDiasCorridos, "0000", "0610")]
+    [InlineData(TipoProtesto.Nenhum, "0000", "0000")]
+    public void Sicredi400_ProtestoOuNegativacaoNuncaOsDois(TipoProtesto tipo, string protesto, string negativacao)
+    {
+        var d = Detalhe400(748, new Protesto { Tipo = tipo, Dias = 10 });
+
+        Assert.Equal(protesto, Pos(d, 157, 160));
+        Assert.Equal(negativacao, Pos(d, 193, 196));
+    }
+
+    // Tipos sem código no CNAB 400 de cada banco: rejeitar em vez de gravar
+    // outra coisa. Cancelamento é ocorrência (Itaú 18 sustar protesto; BB
+    // comandos), não instrução de entrada. Bradesco: sem manual, nenhuma
+    // fonte para negativação. Inter V2.2: 157-159 "Campo em branco", sem
+    // campo de protesto. BB nota 09: só protesto e "07" não protestar.
+    [Theory]
+    [InlineData(1, TipoProtesto.NegativarDiasCorridos)]
+    [InlineData(1, TipoProtesto.CancelarInstrucao)]
+    [InlineData(237, TipoProtesto.NegativarDiasCorridos)]
+    [InlineData(237, TipoProtesto.CancelarInstrucao)]
+    [InlineData(341, TipoProtesto.CancelarInstrucao)]
+    [InlineData(748, TipoProtesto.CancelarInstrucao)]
+    [InlineData(77, TipoProtesto.ProtestarDiasCorridos)]
+    [InlineData(77, TipoProtesto.NegativarDiasCorridos)]
+    [InlineData(77, TipoProtesto.CancelarInstrucao)]
+    public void Cnab400_TipoSemCodigo_Rejeitado(int banco, TipoProtesto tipo)
+    {
+        Assert.Throws<ArgumentException>(() => Detalhe400(banco, new Protesto { Tipo = tipo, Dias = 10 }));
+    }
+
+    // Inter: não protestar não precisa de campo; o arquivo sai como antes.
+    [Fact]
+    public void Inter400_Nenhum_Aceito()
+    {
+        var d = Detalhe400(77, new Protesto { Tipo = TipoProtesto.Nenhum, Dias = 10 });
+
+        Assert.Equal("   ", Pos(d, 157, 159));
+    }
+
+    private static string Detalhe400(int banco, Protesto? protesto)
+    {
+        var remessa = Milestone3Fixtures.Remessa400(Bancos.Obter(banco));
+        remessa = remessa with { Titulos = [remessa.Titulos[0] with { Protesto = protesto }] };
+        return GeradorRemessa400.GerarLinhas(remessa)[1];
     }
 
     private static Protesto Cancelar() => new() { Tipo = TipoProtesto.CancelarInstrucao, Dias = 0 };

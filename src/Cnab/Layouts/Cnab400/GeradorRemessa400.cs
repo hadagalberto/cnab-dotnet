@@ -81,6 +81,7 @@ public static class GeradorRemessa400
             var carteira = Digitos(titulo.Carteira, 3, "Carteira");
             var nossoNumero = Digitos(titulo.NossoNumero, 8, "Nosso Número");
             var endereco = titulo.Pagador.Endereco;
+            var instrucaoItau = ProtestoItau(titulo.Protesto);
             linhas.Add(RegistroCnab<DetalheRemessaItau400>.Escrever(new DetalheRemessaItau400
             {
                 TipoInscricaoEmpresa = remessa.Cedente.Documento.TipoInscricao,
@@ -113,7 +114,8 @@ public static class GeradorRemessa400
                 CidadePagador = endereco?.Cidade ?? string.Empty,
                 UfPagador = endereco?.Uf ?? string.Empty,
                 SacadorAvalista = titulo.SacadorAvalista?.Nome ?? string.Empty,
-                PrazoDias = titulo.Protesto?.Dias ?? 0,
+                Instrucao1 = instrucaoItau.Codigo,
+                PrazoDias = instrucaoItau.Dias,
                 NumeroSequencial = sequencial,
             }));
 
@@ -162,6 +164,7 @@ public static class GeradorRemessa400
             var carteira = Digitos(titulo.Carteira, 2, "Carteira");
             var nossoNumero = Bradesco.ComporNossoNumero(carteira, Digitos(titulo.NossoNumero, 11, "Nosso Número"));
             var endereco = titulo.Pagador.Endereco;
+            var protestoBradesco = ProtestoBradesco(titulo.Protesto);
             linhas.Add(RegistroCnab<DetalheRemessaBradesco400>.Escrever(new DetalheRemessaBradesco400
             {
                 Carteira = int.Parse(carteira, CultureInfo.InvariantCulture),
@@ -179,7 +182,8 @@ public static class GeradorRemessa400
                 Valor = titulo.Valor,
                 Especie = Codigos400.Especies[titulo.Especie],
                 DataEmissao = titulo.DataEmissao,
-                Instrucao1 = titulo.Protesto is not null ? 6 : 0,
+                Instrucao1 = protestoBradesco.Instrucao,
+                Instrucao2 = protestoBradesco.Dias,
                 ValorMoraDia = JurosDiarioEmReais(titulo),
                 DataLimiteDesconto = titulo.Desconto?.DataLimite,
                 Desconto = titulo.Desconto?.Valor ?? 0m,
@@ -286,8 +290,7 @@ public static class GeradorRemessa400
             sequencial++;
             var nossoNumero = NossoNumeroSicredi(remessa, titulo.NossoNumero);
             var endereco = titulo.Pagador.Endereco;
-            var protesto = titulo.Protesto is not null
-                && titulo.Protesto.Tipo is TipoProtesto.ProtestarDiasCorridos or TipoProtesto.NegativarDiasCorridos;
+            var protesto = ProtestoSicredi(titulo.Protesto);
             linhas.Add(RegistroCnab<DetalheRemessaSicredi400>.Escrever(new DetalheRemessaSicredi400
             {
                 DataInicioJuros = titulo.Juros is null ? Zeros(8) : DataAnsi(titulo.Juros.DataInicio),
@@ -313,13 +316,13 @@ public static class GeradorRemessa400
                 Especie = "A",
                 Aceite = titulo.Aceite ? "S" : "N",
                 DataEmissao = titulo.DataEmissao,
-                InstrucaoProtesto = protesto ? 6 : 0,
-                DiasProtesto = protesto ? titulo.Protesto!.Dias : 0,
+                InstrucaoProtesto = protesto.Protestar ? 6 : 0,
+                DiasProtesto = protesto.Protestar ? titulo.Protesto!.Dias : 0,
                 JurosDia = JurosDiarioEmReais(titulo),
                 DataLimiteDesconto = titulo.Desconto?.DataLimite,
                 Desconto = titulo.Desconto?.Valor ?? 0m,
-                InstrucaoNegativacao = titulo.Protesto?.Tipo is TipoProtesto.NegativarDiasCorridos ? 6 : 0,
-                DiasNegativacao = titulo.Protesto?.Tipo is TipoProtesto.NegativarDiasCorridos ? titulo.Protesto.Dias : 0,
+                InstrucaoNegativacao = protesto.Negativar ? 6 : 0,
+                DiasNegativacao = protesto.Negativar ? titulo.Protesto!.Dias : 0,
                 Abatimento = titulo.Abatimento ?? 0m,
                 TipoInscricaoPagador = titulo.Pagador.Documento.TipoInscricao,
                 DocumentoPagador = titulo.Pagador.Documento.Digitos,
@@ -519,6 +522,62 @@ public static class GeradorRemessa400
                 $"Nosso número BB de 17 dígitos deve começar com o convênio {convenio} (nota 06); recebido '{informado}'.",
                 nameof(informado));
     }
+
+    /// <summary>
+    /// Itaú CNAB 400 (jan/2017), nota 11: "34" protestar após XX dias
+    /// corridos, "66" entrada em negativação expressa, "10" não protestar;
+    /// obs. (A): a quantidade de dias vai em 392-393. Antes a instrução ficava
+    /// em branco e o pedido de protesto se perdia. Sem protesto, a instrução
+    /// segue em branco (a nota não tem código "00"). Sustar protesto (18) e
+    /// excluir/cancelar negativação (68/69) são instruções de alteração, não
+    /// de entrada: cancelamento é rejeitado.
+    /// </summary>
+    private static (string Codigo, int Dias) ProtestoItau(Protesto? protesto) => protesto?.Tipo switch
+    {
+        null => (string.Empty, 0),
+        TipoProtesto.Nenhum => ("10", 0),
+        TipoProtesto.ProtestarDiasCorridos => ("34", protesto.Dias),
+        TipoProtesto.NegativarDiasCorridos => ("66", protesto.Dias),
+        _ => throw new ArgumentException(
+            "Itaú CNAB 400 não tem instrução de entrada para cancelar protesto/negativação (nota 11); "
+            + "use a instrução de alteração 18 (sustar protesto) ou 68/69 (negativação).",
+            nameof(protesto)),
+    };
+
+    /// <summary>
+    /// Bradesco CNAB 400, 157-158 e 159-160. O manual (4008.524.0121) deu
+    /// HTTP 403 em 2026-12-03; a fonte é a implementação laravel-boleto:
+    /// "06" protestar com os dias em 159-160, "00"/"00" sem instrução. Antes
+    /// qualquer protesto (inclusive Nenhum, negativar e cancelar) saía "06"
+    /// sem prazo. Negativação e cancelamento não têm fonte e são rejeitados.
+    /// </summary>
+    private static (int Instrucao, int Dias) ProtestoBradesco(Protesto? protesto) => protesto?.Tipo switch
+    {
+        null or TipoProtesto.Nenhum => (0, 0),
+        TipoProtesto.ProtestarDiasCorridos => (6, protesto.Dias),
+        _ => throw new ArgumentException(
+            $"Bradesco CNAB 400: {protesto.Tipo} não tem instrução conhecida em 157-160 (manual não acessível; "
+            + "só '06' protestar foi conferido).",
+            nameof(protesto)),
+    };
+
+    /// <summary>
+    /// Sicredi CNAB 400: protesto em 157-160 ("06" + dias, como BoletoNetCore
+    /// e laravel-boleto) ou negativação em 193-196, nunca os dois (portal
+    /// Sicredi 240, 36.3P: "Não é possível protestar e negativar um título ao
+    /// mesmo tempo"). Antes negativar gravava também o protesto. Cancelamento
+    /// é instrução de alteração, rejeitado na entrada.
+    /// </summary>
+    private static (bool Protestar, bool Negativar) ProtestoSicredi(Protesto? protesto) => protesto?.Tipo switch
+    {
+        null or TipoProtesto.Nenhum => (false, false),
+        TipoProtesto.ProtestarDiasCorridos => (true, false),
+        TipoProtesto.NegativarDiasCorridos => (false, true),
+        _ => throw new ArgumentException(
+            "Sicredi CNAB 400 não tem instrução de entrada para cancelar protesto/negativação; "
+            + "envie a instrução de sustação/exclusão.",
+            nameof(protesto)),
+    };
 
     /// <summary>
     /// Nota 09 (comando 01): 10, 15, 20, 25, 30 e 45 dias corridos têm código

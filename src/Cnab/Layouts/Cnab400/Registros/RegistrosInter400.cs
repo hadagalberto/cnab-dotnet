@@ -600,6 +600,16 @@ public static class RegistrosInter400
         foreach (var titulo in remessa.Titulos)
         {
             titulo.Validar();
+            if (titulo.Protesto is { Tipo: not TipoProtesto.Nenhum } protesto)
+            {
+                // Manual CNAB 400 Inter V2.2: 157-159 "Campo em branco"; não
+                // há campo de protesto ou negativação. Antes o pedido era
+                // ignorado sem aviso.
+                throw new ArgumentException(
+                    $"Inter CNAB 400 não tem campo de protesto/negativação; {protesto.Tipo} não pode ser enviado.",
+                    nameof(remessa));
+            }
+
             sequencial++;
             var endereco = titulo.Pagador.Endereco;
             linhas.Add(RegistroCnab<DetalheRemessaInter400>.Escrever(new DetalheRemessaInter400
