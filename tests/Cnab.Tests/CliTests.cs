@@ -251,6 +251,41 @@ public sealed class CliTests : IDisposable
         Assert.Contains("obrigatório", resultado.Texto, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Generate_JsonUtf8ComAcentos_NormalizaNomes(bool comBom)
+    {
+        // Item 6 do plano 2026-12: JSON é UTF-8 (RFC 8259, seção 8.1), com ou
+        // sem BOM. Ler como Latin-1 corrompia "João" em "JOA O". O nome do
+        // pagador no Bradesco 400 ocupa 235-274 (40 posições); os acentos são
+        // removidos pelo charset CNAB e "Ñ" vira "N".
+        var json = File.ReadAllText(Exemplo(), Encoding.UTF8)
+            .Replace("PAGADOR TESTE LTDA", "João da Conceição Ñandú", StringComparison.Ordinal);
+        var caminho = Path.Combine(_diretorioTemporario, comBom ? "bom.json" : "sembom.json");
+        File.WriteAllText(caminho, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: comBom));
+
+        var resultado = Cli.Executar(["generate", caminho, "--bank", "237", "--layout", "400"]);
+
+        Assert.Equal(0, resultado.CodigoSaida);
+        var detalhe = Encoding.Latin1.GetString(resultado.ConteudoBinario!).Split("\r\n")[1];
+        Assert.Equal("JOAO DA CONCEICAO NANDU".PadRight(40), detalhe.Substring(234, 40));
+    }
+
+    [Fact]
+    public void Generate_JsonComBytesInvalidosUtf8_RetornaErroDeDados()
+    {
+        var caminho = Path.Combine(_diretorioTemporario, "latin1.json");
+        var json = File.ReadAllText(Exemplo(), Encoding.UTF8)
+            .Replace("PAGADOR TESTE LTDA", "João", StringComparison.Ordinal);
+        File.WriteAllText(caminho, json, Encoding.Latin1); // "ã" = 0xE3 isolado: UTF-8 inválido
+
+        var resultado = Cli.Executar(["generate", caminho, "--bank", "237", "--layout", "400"]);
+
+        Assert.Equal(1, resultado.CodigoSaida);
+        Assert.Contains("UTF-8", resultado.Texto, StringComparison.Ordinal);
+    }
+
     private static string Golden(string nome) =>
         Path.Combine(AppContext.BaseDirectory, "Golden", nome);
 
