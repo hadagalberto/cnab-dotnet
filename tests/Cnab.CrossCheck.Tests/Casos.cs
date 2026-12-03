@@ -218,7 +218,11 @@ public static class Geracao
         using var memoria = new MemoryStream();
         var tipo = caso.Cnab240 ? Bnc.TipoArquivo.CNAB240 : Bnc.TipoArquivo.CNAB400;
         new Bnc.ArquivoRemessa(banco, tipo, 1, null).GerarArquivoRemessa(boletos, memoria, false);
+        // A BoletoNetCore termina as linhas com Environment.NewLine (LF no
+        // Linux, CRLF no Windows); só o conteúdo das linhas é comparado.
         return Encoding.Latin1.GetString(memoria.ToArray())
-            .Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.TrimEnd('\r'))
+            .ToArray();
     }
 }
