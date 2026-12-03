@@ -246,7 +246,10 @@ public static class GeradorRemessa400
                 DataEmissao = titulo.DataEmissao,
                 InstrucaoProtesto = protesto ? 6 : 0,
                 DiasProtesto = protesto ? titulo.Protesto!.Dias : 0,
-                JurosDia = JurosDiarioEmReais(titulo),
+                // O Sicredi informa o tipo de juros na posição 19 (TipoJuros),
+                // então o valor segue como informado (item 2 do plano 2026-12
+                // não se aplica ao Sicredi).
+                JurosDia = titulo.Juros?.Valor ?? 0m,
                 DataLimiteDesconto = titulo.Desconto?.DataLimite,
                 Desconto = titulo.Desconto?.Valor ?? 0m,
                 InstrucaoNegativacao = titulo.Protesto?.Tipo is TipoProtesto.NegativarDiasCorridos ? 6 : 0,
@@ -290,13 +293,16 @@ public static class GeradorRemessa400
 
     /// <summary>
     /// Converte os juros do domínio para o valor em reais por dia exigido
-    /// pelos campos "Juros de Mora"/"Valor de Mora por Dia" dos registros
-    /// CNAB 400 (Itaú, Bradesco e Sicredi). Percentuais são calculados sobre o
-    /// valor do título; o percentual mensal é dividido por 30 (convenção dos
-    /// manuais para juros diários). Arredondamento comercial (afastado de
-    /// zero) em 2 casas.
+    /// pelos campos de mora diária dos registros CNAB 400 que não têm código
+    /// de tipo de juros: Itaú 161-173 ("valor de mora por dia de atraso",
+    /// 9(11)V9(2), nota 12 do manual Itaú CNAB 400 de janeiro/2017) e
+    /// Bradesco 161-173. Percentuais são calculados sobre o valor do título;
+    /// o percentual mensal é dividido por 30 (mês comercial). Arredondamento
+    /// comercial (afastado de zero) em 2 casas. Item 2 do plano 2026-12.
     /// </summary>
-    private static decimal JurosDiarioEmReais(Titulo titulo)
+    /// <param name="titulo">Título com juros opcionais.</param>
+    /// <returns>Valor em reais por dia de atraso, ou zero sem juros.</returns>
+    internal static decimal JurosDiarioEmReais(Titulo titulo)
     {
         if (titulo.Juros is not { } juros)
         {

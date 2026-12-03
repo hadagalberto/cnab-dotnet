@@ -196,7 +196,10 @@ public class Cnab400RetornoTests
             .Por(138, "077").Por(141, "0001").Por(145, "01")
             .Por(160, "0000000150050").Por(173, "211126")
             .Por(182, "PAGADOR TESTE LTDA")
-            .Por(227, "11144477735").Por(381, "0000001")
+            // Item 1 do plano 2026-12: CPF/CNPJ do pagador 227-240 é Num(14),
+            // "caso CPF, completo com zeros à esquerda" (manual Inter CNAB 400
+            // V2.2, seção 5.2, item 28).
+            .Por(227, "00011144477735").Por(381, "0000001")
             .Por(395, "000002").ToString(),
         Milestone3Fixtures.NovaLinha400()
             .Por(1, "9").Por(2, "2").Por(3, "01").Por(5, "077")

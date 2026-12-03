@@ -116,4 +116,127 @@ public class Cnab400RemessaTests
         Assert.Throws<ArgumentException>(() =>
             GeradorRemessa400.GerarLinhas(Milestone3Fixtures.Remessa400(Bancos.BancoDoBrasil)));
     }
+
+    // ------------------------------------------------------------------
+    // Plano de melhorias 2026-12, item 1: CPF/CNPJ do pagador numérico.
+    // Itaú CNAB 400 (janeiro/2017), registro detalhe: 221-234 "Nº de
+    // inscrição do pagador (CPF/CNPJ)" picture 9(14). Inter CNAB 400 V2.2
+    // (26/08/2024), seção 4.2 item 35: 223-236 Num(14), "caso CPF, completar
+    // com zeros à esquerda". Bradesco e Sicredi: manuais indisponíveis para
+    // download nesta revisão; o valor esperado é o que o BoletoNetCore
+    // 3.0.1.562 escreve para o mesmo pagador (ver tests/Cnab.CrossCheck.Tests).
+    // ------------------------------------------------------------------
+    [Theory]
+    [InlineData(341, 220)]
+    [InlineData(237, 220)]
+    [InlineData(748, 220)]
+    [InlineData(77, 222)]
+    public void PagadorCpf_ZeroPaddedNumeric(int banco, int inicio)
+    {
+        var detalhe = GeradorRemessa400.GerarLinhas(Milestone3Fixtures.Remessa400(Bancos.Obter(banco)))[1];
+        Assert.Equal("00011144477735", detalhe.Substring(inicio, 14));
+    }
+
+    [Theory]
+    [InlineData(341, 220)]
+    [InlineData(237, 220)]
+    [InlineData(748, 220)]
+    [InlineData(77, 222)]
+    public void PagadorCnpj_PermaneceComQuatorzeDigitos(int banco, int inicio)
+    {
+        var remessa = Milestone3Fixtures.Remessa400(Bancos.Obter(banco));
+        var titulo = remessa.Titulos[0];
+        remessa = remessa with
+        {
+            Titulos =
+            [
+                titulo with
+                {
+                    Pagador = titulo.Pagador with { Documento = new DocumentoFiscal("00000000000191") },
+                },
+            ],
+        };
+        var detalhe = GeradorRemessa400.GerarLinhas(remessa)[1];
+        Assert.Equal("00000000000191", detalhe.Substring(inicio, 14));
+    }
+
+    [Theory]
+    [InlineData("341_cobranca_400.rem", 220)]
+    [InlineData("237_cobranca_400.rem", 220)]
+    [InlineData("748_cobranca_400.rem", 220)]
+    [InlineData("077_cobranca_400.rem", 222)]
+    public void Golden400_CpfDoPagadorNumerico(string arquivo, int inicio)
+    {
+        // Bytes literais do golden (editados à mão a partir do manual), para
+        // que uma regeneração do golden não esconda uma regressão do item 1.
+        var linhas = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Golden", arquivo))
+            .Split("\r\n");
+        Assert.Equal("00011144477735", linhas[1].Substring(inicio, 14));
+    }
+
+    [Fact]
+    public void Bradesco_CondicaoEmissao_DefaultsTo2()
+    {
+        // Posição 93 do registro 1 do Bradesco: 1 = banco emite, 2 = cliente
+        // emite. PARCIAL: o manual 4008.524.0121 não pôde ser baixado nesta
+        // revisão (HTTP 403); o valor 2 é o que o BoletoNetCore 3.0.1.562 grava
+        // para boletos emitidos pela empresa.
+        var remessa = Milestone3Fixtures.Remessa400(Bancos.Bradesco);
+        Assert.Equal(2, remessa.CondicaoEmissaoBradesco);
+        Assert.Equal('2', GeradorRemessa400.GerarLinhas(remessa)[1][92]);
+        Assert.Equal('1', GeradorRemessa400.GerarLinhas(remessa with { CondicaoEmissaoBradesco = 1 })[1][92]);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => GeradorRemessa400.GerarLinhas(remessa with { CondicaoEmissaoBradesco = 0 }));
+    }
+
+    // ------------------------------------------------------------------
+    // Item 2: juros percentuais convertidos em R$ por dia nos bancos cujo
+    // campo 161-173 é "valor de mora por dia de atraso" (Itaú, nota 12;
+    // Bradesco). Título de R$ 1.500,50:
+    //   2% a.m.   → 1500,50 × 2 / 100 / 30 = 1,000333… → R$ 1,00
+    //   0,1% a.d. → 1500,50 × 0,1 / 100    = 1,5005    → R$ 1,50 (afastado de zero: 1,5005 → 1,50)
+    //   R$ 0,50/dia → 0,50
+    // ------------------------------------------------------------------
+    [Theory]
+    [InlineData(341, TipoJuros.PercentualMensal, "2", "0000000000100")]
+    [InlineData(237, TipoJuros.PercentualMensal, "2", "0000000000100")]
+    [InlineData(341, TipoJuros.PercentualDiario, "0.1", "0000000000150")]
+    [InlineData(237, TipoJuros.PercentualDiario, "0.1", "0000000000150")]
+    [InlineData(341, TipoJuros.ValorDiario, "0.50", "0000000000050")]
+    [InlineData(237, TipoJuros.ValorDiario, "0.50", "0000000000050")]
+    public void JurosPercentualMensal_ConvertidoParaValorDiario(int banco, TipoJuros tipo, string valor, string esperado)
+    {
+        var detalhe = GeradorRemessa400.GerarLinhas(ComJuros(banco, tipo, valor))[1];
+        Assert.Equal(esperado, detalhe.Substring(160, 13));
+    }
+
+    [Theory]
+    [InlineData(TipoJuros.PercentualMensal, "2", "2", "0000000000000", "0200")]
+    [InlineData(TipoJuros.PercentualDiario, "0.1", "1", "0000000000150", "0000")]
+    [InlineData(TipoJuros.ValorDiario, "0.50", "1", "0000000000050", "0000")]
+    public void Inter_JurosUsaCodigoDoManual(TipoJuros tipo, string valor, string codigo, string valorDia, string taxa)
+    {
+        // Inter CNAB 400 V2.2, seção 4.2, itens 25-27: 160 = "1" valor fixo por
+        // dia (161-173) ou "2" taxa mensal pro rata (174-177, 2 decimais). O
+        // Inter publica código para taxa mensal, então ela não é convertida.
+        var detalhe = GeradorRemessa400.GerarLinhas(ComJuros(77, tipo, valor))[1];
+        Assert.Equal(codigo, detalhe.Substring(159, 1));
+        Assert.Equal(valorDia, detalhe.Substring(160, 13));
+        Assert.Equal(taxa, detalhe.Substring(173, 4));
+    }
+
+    private static Remessa400 ComJuros(int banco, TipoJuros tipo, string valor)
+    {
+        var remessa = Milestone3Fixtures.Remessa400(Bancos.Obter(banco));
+        var titulo = remessa.Titulos[0] with
+        {
+            Juros = new Juros
+            {
+                Tipo = tipo,
+                Valor = decimal.Parse(valor, System.Globalization.CultureInfo.InvariantCulture),
+                DataInicio = new DateOnly(2026, 12, 21),
+            },
+        };
+        return remessa with { Titulos = [titulo] };
+    }
 }

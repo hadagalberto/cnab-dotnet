@@ -267,7 +267,7 @@ public sealed record DetalheRemessaBradesco400
     public string NomeCedente { get; init; } = string.Empty;
 
     /// <summary>CNPJ do cedente, posições 381-394.</summary>
-    [CampoCnab("CNPJ do Cedente", 381, 14, TipoCampo.Numerico)]
+    [CampoCnab("CNPJ do Cedente", 381, 14, TipoCampo.Alfanumerico)]
     public string CnpjCedente { get; init; } = string.Empty;
 
     /// <summary>Número sequencial do registro, posições 395-400.</summary>
