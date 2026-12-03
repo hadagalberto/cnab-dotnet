@@ -86,6 +86,15 @@ public static class CasosBancos
         DadosCooperativa = new DadosCooperativa { Cooperativa = "0001", CodigoCliente = "0000000019" },
     };
 
+    // Plano de melhorias 2026-12, item 11: BB CNAB 400, convênio de 7
+    // dígitos, carteira 17 variação 019, numeração pela empresa.
+    public static readonly Caso BancoDoBrasil400 = BancoDoBrasil240 with
+    {
+        Cnab240 = false,
+        NossoNumeroCnab = "2",
+        CarteiraBb = string.Empty,
+    };
+
     public static readonly Caso Bradesco400 = Bradesco240 with { Cnab240 = false, CodigoBeneficiario = "1234567" };
 
     public static readonly Caso Itau400 = Itau240 with { Cnab240 = false };

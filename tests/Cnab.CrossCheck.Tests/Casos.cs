@@ -142,6 +142,8 @@ public static class Geracao
             CodigoProduto = "009",
             Posto = caso.DadosCooperativa?.Posto ?? string.Empty,
             Cooperativa = caso.DadosCooperativa?.Cooperativa ?? string.Empty,
+            ConvenioBb = caso.Convenio,
+            VariacaoCarteiraBb = caso.VariacaoCarteiraBb,
             Titulos = [titulo],
         });
     }

@@ -172,6 +172,10 @@ public static class ArquivoCnab
         var codigo = banco?.Codigo;
         return (codigo, tipo, remessa) switch
         {
+            (1, 0, true) => typeof(HeaderRemessaBancoDoBrasil400),
+            (1, 7, true) => typeof(DetalheRemessaBancoDoBrasil400),
+            (1, 5, true) => typeof(MultaRemessaBancoDoBrasil400),
+            (1, 9, true) => typeof(TrailerRemessaBancoDoBrasil400),
             (341, 0, true) => typeof(HeaderRemessaItau400),
             (341, 1, true) => typeof(DetalheRemessaItau400),
             (341, 2, true) => typeof(RegistroMultaRemessaItau400),

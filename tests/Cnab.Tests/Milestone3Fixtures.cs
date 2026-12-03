@@ -160,8 +160,11 @@ internal static class Milestone3Fixtures
         NumeroRemessa = 1,
         CodigoBeneficiario = "00623",
         CodigoProduto = "009",
+        ConvenioBb = banco.Codigo == 1 ? "1234567" : string.Empty,
+        VariacaoCarteiraBb = banco.Codigo == 1 ? "019" : string.Empty,
         Titulos = [Titulo("98712345", banco.Codigo switch
         {
+            1 => "17", // BB CNAB 400: carteira 17 simples (nota 25)
             341 => "109",
             237 => "19",
             748 => "1",

@@ -56,6 +56,22 @@ public sealed record Remessa400
     /// </summary>
     public int CondicaoEmissaoBradesco { get; init; } = 2;
 
+    /// <summary>
+    /// Banco do Brasil: número do convênio de cobrança, 7 dígitos (convênios
+    /// acima de 1.000.000; registro 7, posições 32-38, e prefixo do nosso
+    /// número, 64-70).
+    /// </summary>
+    public string ConvenioBb { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Banco do Brasil: convênio líder do header (posições 130-136, nota 04).
+    /// Vazio usa <see cref="ConvenioBb"/>.
+    /// </summary>
+    public string ConvenioLiderBb { get; init; } = string.Empty;
+
+    /// <summary>Banco do Brasil: variação da carteira, 3 dígitos (registro 7, posições 92-94).</summary>
+    public string VariacaoCarteiraBb { get; init; } = string.Empty;
+
     /// <summary>Títulos emitidos no arquivo.</summary>
     public IReadOnlyList<Titulo> Titulos { get; init; } = [];
 

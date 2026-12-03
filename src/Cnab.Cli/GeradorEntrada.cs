@@ -51,6 +51,8 @@ public static class GeradorEntrada
                 Convenio = entrada.Convenio,
                 CodigoBeneficiario = entrada.CodigoBeneficiario,
                 CodigoProduto = entrada.CodigoProduto,
+                CarteiraBb = entrada.CarteiraBb,
+                VariacaoCarteiraBb = entrada.VariacaoCarteiraBb,
                 LotesCobranca =
                 [
                     new LoteCobranca
@@ -71,6 +73,8 @@ public static class GeradorEntrada
                 NumeroRemessa = entrada.NumeroRemessa,
                 CodigoBeneficiario = entrada.CodigoBeneficiario,
                 CodigoProduto = entrada.CodigoProduto,
+                ConvenioBb = entrada.Convenio,
+                VariacaoCarteiraBb = entrada.VariacaoCarteiraBb,
                 Titulos = titulos,
                 OpcoesArquivo = opcoesArquivo,
             }),

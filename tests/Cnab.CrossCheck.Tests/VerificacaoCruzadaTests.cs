@@ -22,6 +22,7 @@ public class VerificacaoCruzadaTests
 
     public static TheoryData<string> Casos400 =>
     [
+        nameof(CasosBancos.BancoDoBrasil400),
         nameof(CasosBancos.Bradesco400),
         nameof(CasosBancos.Itau400),
         nameof(CasosBancos.Sicredi400),
@@ -101,7 +102,7 @@ public class VerificacaoCruzadaTests
         // daria a falsa impressão de cobrir uma diferença.
         var nomes = Comparador.Campos240.Select(c => c.Nome)
             .Concat([Comparador.ConvenioBb.Nome])
-            .Concat(new[] { 237, 341, 748 }.SelectMany(b => Comparador.Campos400(b)).Select(c => c.Nome))
+            .Concat(new[] { 1, 237, 341, 748 }.SelectMany(b => Comparador.Campos400(b)).Select(c => c.Nome))
             .ToHashSet(StringComparer.Ordinal);
         Assert.All(Comparador.Excecoes, e => Assert.Contains(e.Campo, nomes));
     }

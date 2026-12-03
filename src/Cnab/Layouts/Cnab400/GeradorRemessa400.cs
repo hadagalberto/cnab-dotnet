@@ -49,6 +49,7 @@ public static class GeradorRemessa400
             237 => GerarBradesco(remessa),
             748 => GerarSicredi(remessa),
             77 => GerarInter(remessa),
+            1 => GerarBancoDoBrasil(remessa),
             _ => throw new ArgumentException(
                 $"Banco {remessa.Banco} não tem remessa CNAB 400 implementada neste marco.", nameof(remessa)),
         };
@@ -95,7 +96,8 @@ public static class GeradorRemessa400
                 NumeroDocumento = titulo.NumeroDocumento,
                 DataVencimento = titulo.DataVencimento,
                 Valor = titulo.Valor,
-                Especie = Codigos400.Especies[titulo.Especie].ToString("00", CultureInfo.InvariantCulture).PadLeft(2, '0'),
+                Especie = Codigos400.CodigoEspecie(Codigos400.EspeciesItau, titulo.Especie, "Itaú (nota 10)")
+                    .ToString("00", CultureInfo.InvariantCulture),
                 Aceite = titulo.Aceite ? "A" : "N",
                 DataEmissao = titulo.DataEmissao,
                 Juros = JurosDiarioEmReais(titulo),
@@ -341,6 +343,216 @@ public static class GeradorRemessa400
         // O layout de remessa CNAB 400 do Inter é implementado em
         // RegistrosInter400; o manual oficial é citado em docs/layouts.md.
         return RegistrosInter400.Gerar(remessa);
+    }
+
+    /// <summary>
+    /// Banco do Brasil, convênio de 7 dígitos (manual "Layout de Arquivo
+    /// Remessa CNAB400", março/2018, CBR641). Registro 0, um registro 7 por
+    /// título, registro 5 (serviço 99) quando há multa e registro 9.
+    /// </summary>
+    private static IReadOnlyList<string> GerarBancoDoBrasil(Remessa400 remessa)
+    {
+        var conta = remessa.Cedente.Conta;
+        var agencia = int.Parse(Digitos(conta.Agencia, 4, "Agência"), CultureInfo.InvariantCulture);
+        var numeroConta = long.Parse(Digitos(conta.Conta, 8, "Conta"), CultureInfo.InvariantCulture);
+        var convenio = ConvenioBb(remessa.ConvenioBb, "Convênio BB");
+        var lider = string.IsNullOrWhiteSpace(remessa.ConvenioLiderBb)
+            ? convenio
+            : ConvenioBb(remessa.ConvenioLiderBb, "Convênio líder BB");
+        var dvAgencia = DvBb(conta.DvAgencia, "DV da agência");
+        var dvConta = DvBb(conta.DvConta, "DV da conta");
+        var variacao = int.Parse(Digitos(remessa.VariacaoCarteiraBb, 3, "Variação da carteira BB"), CultureInfo.InvariantCulture);
+        if (variacao == 0)
+        {
+            throw new ArgumentException(
+                "Informe a variação da carteira (VariacaoCarteiraBb), fornecida pelo Banco do Brasil (nota 02).",
+                nameof(remessa));
+        }
+
+        var linhas = new List<string>
+        {
+            RegistroCnab<HeaderRemessaBancoDoBrasil400>.Escrever(new HeaderRemessaBancoDoBrasil400
+            {
+                Agencia = agencia,
+                DvAgencia = dvAgencia,
+                Conta = numeroConta,
+                DvConta = dvConta,
+                NomeBeneficiario = remessa.Cedente.Nome,
+                DataGravacao = remessa.DataGeracao,
+                SequencialRemessa = remessa.NumeroSequencialArquivo,
+                ConvenioLider = int.Parse(lider, CultureInfo.InvariantCulture),
+            }),
+        };
+
+        var sequencial = 1;
+        foreach (var titulo in remessa.Titulos)
+        {
+            titulo.Validar();
+            sequencial++;
+            var carteira = CarteiraBb(titulo.Carteira);
+            var (instrucao, diasProtesto) = ProtestoBb(titulo.Protesto);
+            var endereco = titulo.Pagador.Endereco;
+            linhas.Add(RegistroCnab<DetalheRemessaBancoDoBrasil400>.Escrever(new DetalheRemessaBancoDoBrasil400
+            {
+                TipoInscricaoBeneficiario = remessa.Cedente.Documento.TipoInscricao,
+                InscricaoBeneficiario = remessa.Cedente.Documento.Digitos,
+                Agencia = agencia,
+                DvAgencia = dvAgencia,
+                Conta = numeroConta,
+                DvConta = dvConta,
+                Convenio = int.Parse(convenio, CultureInfo.InvariantCulture),
+                CodigoControleEmpresa = titulo.NumeroDocumento,
+                NossoNumero = NossoNumeroBb(convenio, carteira, titulo.NossoNumero),
+                IndicativoSacador = titulo.SacadorAvalista is null ? string.Empty : "A",
+                VariacaoCarteira = variacao,
+                Carteira = carteira,
+                Comando = remessa.CodigoMovimentoEntrada,
+                SeuNumero = titulo.NumeroDocumento,
+                DataVencimento = titulo.DataVencimento,
+                Valor = titulo.Valor,
+                Especie = Codigos400.CodigoEspecie(Codigos400.EspeciesBancoDoBrasil, titulo.Especie, "Banco do Brasil (nota 07)"),
+                Aceite = titulo.Aceite ? "A" : "N",
+                DataEmissao = titulo.DataEmissao,
+                Instrucao1 = instrucao,
+                JurosDia = JurosDiarioEmReais(titulo),
+                DataLimiteDesconto = titulo.Desconto?.DataLimite,
+                Desconto = titulo.Desconto?.Valor ?? 0m,
+                Abatimento = titulo.Abatimento ?? 0m,
+                TipoInscricaoPagador = titulo.Pagador.Documento.TipoInscricao,
+                InscricaoPagador = titulo.Pagador.Documento.Digitos,
+                NomePagador = titulo.Pagador.Nome,
+                EnderecoPagador = endereco?.Logradouro ?? string.Empty,
+                BairroPagador = endereco?.Bairro ?? string.Empty,
+                CepPagador = endereco is null ? 0 : int.Parse(Digitos(endereco.Cep, 8, "CEP"), CultureInfo.InvariantCulture),
+                CidadePagador = endereco?.Cidade ?? string.Empty,
+                UfPagador = endereco?.Uf ?? string.Empty,
+                ObservacoesOuSacador = titulo.SacadorAvalista is { } sacador
+                    ? SacadorBb(sacador)
+                    : string.Join(' ', titulo.Instrucoes),
+                DiasProtesto = diasProtesto,
+                NumeroSequencial = sequencial,
+            }));
+
+            if (titulo.Multa is not null)
+            {
+                sequencial++;
+                linhas.Add(RegistroCnab<MultaRemessaBancoDoBrasil400>.Escrever(new MultaRemessaBancoDoBrasil400
+                {
+                    CodigoMulta = titulo.Multa.Tipo == TipoMulta.Valor ? 1 : 2,
+                    DataInicio = titulo.Multa.DataInicio,
+                    Valor = titulo.Multa.Valor,
+                    NumeroSequencial = sequencial,
+                }));
+            }
+        }
+
+        linhas.Add(RegistroCnab<TrailerRemessaBancoDoBrasil400>.Escrever(new TrailerRemessaBancoDoBrasil400
+        {
+            NumeroSequencial = sequencial + 1,
+        }));
+        return linhas;
+    }
+
+    // Nota 02: os DVs são fornecidos pelo BB (podem ser "X").
+    private static string DvBb(string? valor, string nome) =>
+        valor is { Length: 1 } && char.IsLetterOrDigit(valor[0])
+            ? valor.ToUpperInvariant()
+            : throw new ArgumentException($"{nome} do BB deve ter 1 posição (nota 02); recebido '{valor}'.", nome);
+
+    private static string ConvenioBb(string valor, string nome)
+    {
+        var digitos = Digitos(valor, 7, nome);
+        if (digitos[0] == '0')
+        {
+            throw new ArgumentException(
+                $"{nome} deve ter 7 dígitos (convênios acima de 1.000.000); recebido '{valor}'.", nome);
+        }
+
+        return digitos;
+    }
+
+    // Nota 25: 11, 12, 17, 31 e 51; a nota 06 cita também a 15.
+    private static int CarteiraBb(string carteira) => carteira.Trim() switch
+    {
+        "11" or "12" or "15" or "17" or "31" or "51" => int.Parse(carteira, CultureInfo.InvariantCulture),
+        _ => throw new ArgumentException(
+            $"Carteira BB '{carteira}' não prevista nas notas 06 e 25 do manual CNAB 400 (11, 12, 15, 17, 31, 51).",
+            nameof(carteira)),
+    };
+
+    /// <summary>
+    /// Nota 06: carteiras 11, 31 e 51 preenchem com zeros; nas 12, 15 e 17 a
+    /// numeração pela empresa é convênio (64-70) + sequencial de 10 dígitos
+    /// (71-80), sem DV; zeros quando a numeração é do banco.
+    /// </summary>
+    private static string NossoNumeroBb(string convenio, int carteira, string informado)
+    {
+        var digitos = Digitos(informado, 17, "Nosso Número");
+        var zerado = digitos.All(static c => c == '0');
+        if (carteira is 11 or 31 or 51)
+        {
+            return zerado
+                ? digitos
+                : throw new ArgumentException(
+                    $"Na carteira {carteira} do BB o nosso número é preenchido com zeros (nota 06); recebido '{informado}'.",
+                    nameof(informado));
+        }
+
+        if (zerado)
+        {
+            return digitos;
+        }
+
+        var semZeros = digitos.TrimStart('0');
+        if (semZeros.Length <= 10)
+        {
+            return convenio + semZeros.PadLeft(10, '0');
+        }
+
+        return digitos.StartsWith(convenio, StringComparison.Ordinal)
+            ? digitos
+            : throw new ArgumentException(
+                $"Nosso número BB de 17 dígitos deve começar com o convênio {convenio} (nota 06); recebido '{informado}'.",
+                nameof(informado));
+    }
+
+    /// <summary>
+    /// Nota 09 (comando 01): 10, 15, 20, 25, 30 e 45 dias corridos têm código
+    /// próprio; 6 a 29, 35 ou 40 dias corridos usam a instrução 06 com o prazo
+    /// em 392-393 (notas 12 e 34); "07" = não protestar; "00" = ausência de
+    /// instruções.
+    /// </summary>
+    private static (int Instrucao, string Dias) ProtestoBb(Protesto? protesto)
+    {
+        if (protesto is null)
+        {
+            return (0, string.Empty);
+        }
+
+        return protesto.Tipo switch
+        {
+            TipoProtesto.Nenhum => (7, string.Empty),
+            TipoProtesto.ProtestarDiasCorridos when protesto.Dias is 10 or 15 or 20 or 25 or 30 or 45 =>
+                (protesto.Dias, string.Empty),
+            TipoProtesto.ProtestarDiasCorridos when protesto.Dias is (>= 6 and <= 29) or 35 or 40 =>
+                (6, protesto.Dias.ToString("00", CultureInfo.InvariantCulture)),
+            _ => throw new ArgumentException(
+                $"Protesto {protesto.Tipo} com {protesto.Dias} dias não tem instrução no CNAB 400 do BB (nota 09).",
+                nameof(protesto)),
+        };
+    }
+
+    /// <summary>
+    /// Nota 13 (c): CNPJ — nome em 352-372, espaço, "CNPJ" e o número em
+    /// 378-391; CPF — nome em 352-376, espaço, "CPF" e o número em 381-391.
+    /// O nome é cortado no tamanho que o manual reserva.
+    /// </summary>
+    private static string SacadorBb(SacadorAvalista sacador)
+    {
+        var documento = sacador.Documento;
+        var tamanhoNome = documento.EhCnpj ? 21 : 25;
+        var nome = sacador.Nome.Length > tamanhoNome ? sacador.Nome[..tamanhoNome] : sacador.Nome.PadRight(tamanhoNome);
+        return nome + " " + (documento.EhCnpj ? "CNPJ" : "CPF") + documento.Digitos;
     }
 
     private static string CodigoCarteiraItau(string carteira) => carteira switch

@@ -78,4 +78,52 @@ public static class Codigos400
             [EspecieDocumento.DuplicataServicoIndicacao] = 9,
             [EspecieDocumento.Outros] = 13,
         });
+
+    /// <summary>
+    /// Espécies do Itaú CNAB 400 (manual "Cobrança Bancária — CNAB 400",
+    /// janeiro/2017, nota 10 "Espécie"): 01 duplicata mercantil, 02 nota
+    /// promissória, 03 nota de seguro, 05 recibo, 08 duplicata de serviço,
+    /// 09 letra de câmbio, 13 nota de débitos, 99 diversos.
+    /// </summary>
+    public static IReadOnlyDictionary<EspecieDocumento, int> EspeciesItau { get; } =
+        new ReadOnlyDictionary<EspecieDocumento, int>(new Dictionary<EspecieDocumento, int>
+        {
+            [EspecieDocumento.DuplicataMercantilIndicacao] = 1,
+            [EspecieDocumento.NotaPromissoria] = 2,
+            [EspecieDocumento.NotaSeguros] = 3,
+            [EspecieDocumento.Recibo] = 5,
+            [EspecieDocumento.DuplicataServicoIndicacao] = 8,
+            [EspecieDocumento.LetraCambio] = 9,
+            [EspecieDocumento.NotaDebito] = 13,
+            [EspecieDocumento.Outros] = 99,
+        });
+
+    /// <summary>
+    /// Espécies do Banco do Brasil CNAB 400 (manual CBR641, março/2018, nota
+    /// 07): 01 duplicata mercantil, 02 nota promissória, 03 nota de seguro,
+    /// 05 recibo, 08 letra de câmbio, 12 duplicata de serviço, 13 nota de
+    /// débito. A tabela não tem código para "outros".
+    /// </summary>
+    public static IReadOnlyDictionary<EspecieDocumento, int> EspeciesBancoDoBrasil { get; } =
+        new ReadOnlyDictionary<EspecieDocumento, int>(new Dictionary<EspecieDocumento, int>
+        {
+            [EspecieDocumento.DuplicataMercantilIndicacao] = 1,
+            [EspecieDocumento.NotaPromissoria] = 2,
+            [EspecieDocumento.NotaSeguros] = 3,
+            [EspecieDocumento.Recibo] = 5,
+            [EspecieDocumento.LetraCambio] = 8,
+            [EspecieDocumento.DuplicataServicoIndicacao] = 12,
+            [EspecieDocumento.NotaDebito] = 13,
+        });
+
+    /// <summary>Código da espécie na tabela do banco; falha quando o banco não publica código.</summary>
+    /// <param name="tabela">Tabela de espécies do banco.</param>
+    /// <param name="especie">Espécie do título.</param>
+    /// <param name="fonte">Banco e nota do manual, para a mensagem de erro.</param>
+    /// <returns>Código numérico.</returns>
+    /// <exception cref="ArgumentException">Espécie sem código na tabela.</exception>
+    internal static int CodigoEspecie(IReadOnlyDictionary<EspecieDocumento, int> tabela, EspecieDocumento especie, string fonte) =>
+        tabela.TryGetValue(especie, out var codigo)
+            ? codigo
+            : throw new ArgumentException($"Espécie {especie} não tem código na tabela de {fonte}.", nameof(especie));
 }

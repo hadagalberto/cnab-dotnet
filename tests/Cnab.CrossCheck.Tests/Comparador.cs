@@ -4,7 +4,7 @@ namespace Cnab.CrossCheck.Tests;
 /// <param name="Registro">
 /// Registro onde o campo fica: "0" header de arquivo, "P"/"Q"/"R" segmentos,
 /// "5" trailer de lote e "9" trailer de arquivo (CNAB 240); "1" detalhe e
-/// "9" trailer (CNAB 400).
+/// "9" trailer (CNAB 400; no BB, "0" header, "7" detalhe e "5" multa).
 /// </param>
 /// <param name="Posicao">Posição inicial (1-based), como nos manuais.</param>
 /// <param name="Tamanho">Quantidade de posições.</param>
@@ -70,6 +70,27 @@ public static class Comparador
     /// <summary>Campos CNAB 400 comparados, por banco (posições do manual de cada banco).</summary>
     public static IReadOnlyList<Campo> Campos400(int banco) => banco switch
     {
+        // Banco do Brasil, "Layout de Arquivo Remessa CNAB400" (CBR641,
+        // março/2018): header 0, detalhe 7, multa 5 (serviço 99) e trailer 9.
+        1 =>
+        [
+            new("0", 27, 14, "BB: agência, conta e DVs do header"),
+            new("0", 130, 7, "BB: convênio líder"),
+            new("7", 2, 16, "empresa: tipo e número de inscrição"),
+            new("7", 18, 21, "BB: agência, conta, DVs e convênio"),
+            new("7", 64, 17, "nosso número"),
+            new("7", 92, 3, "BB: variação da carteira"),
+            new("7", 107, 4, "carteira e comando"),
+            new("7", 121, 6, "vencimento"),
+            new("7", 127, 13, "valor"),
+            new("7", 148, 2, "espécie"),
+            new("7", 161, 13, "juros: valor por dia"),
+            new("7", 219, 16, "pagador: tipo e número de inscrição"),
+            new("7", 327, 8, "pagador: CEP"),
+            new("5", 1, 22, "BB: registro de multa"),
+            new("9", 395, 6, "trailer: sequencial"),
+        ],
+
         // Itaú, "Cobrança Bancária CNAB 400" — registro detalhe tipo 1.
         341 =>
         [
@@ -131,6 +152,9 @@ public static class Comparador
             "Itaú jan/2017 nota 11: 01 = duplicata mercantil, 03 = nota de seguro. A BoletoNetCore grava 03 (C015 DMI)."),
         new(341, 400, "espécie",
             "Itaú, nota de espécie: 01 = duplicata mercantil. A BoletoNetCore grava 99 (diversos) para DMI."),
+        new(1, 400, "espécie",
+            "BB CBR641 (março/2018) nota 07: 01 = duplicata mercantil; a tabela não tem o código 99. "
+                + "A BoletoNetCore grava 99 para DMI."),
         new(237, 400, "espécie",
             "Não verificado no manual Bradesco (não acessível). Esta biblioteca grava 01 (duplicata); "
                 + "a BoletoNetCore grava 99 (outros) para DMI."),

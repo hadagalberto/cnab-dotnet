@@ -20,6 +20,12 @@ public sealed class EntradaGeracao
     /// <summary>Convênio junto ao banco (quando aplicável).</summary>
     public string Convenio { get; set; } = string.Empty;
 
+    /// <summary>Banco do Brasil: carteira do convênio (CNAB 240, header e segmento P).</summary>
+    public string CarteiraBb { get; set; } = string.Empty;
+
+    /// <summary>Banco do Brasil: variação da carteira, 3 dígitos (CNAB 240 e 400).</summary>
+    public string VariacaoCarteiraBb { get; set; } = string.Empty;
+
     /// <summary>Código do beneficiário (CAIXA, Bradesco, Sicredi).</summary>
     public string CodigoBeneficiario { get; set; } = string.Empty;
 

@@ -325,6 +325,32 @@ public sealed class CliTests : IDisposable
     private static string Golden(string nome) =>
         Path.Combine(AppContext.BaseDirectory, "Golden", nome);
 
+    [Fact]
+    public void Generate_BancoDoBrasil400_ConvenioEVariacaoDoJson()
+    {
+        // Plano de melhorias 2026-12, item 11: "convenio" vira o convênio BB
+        // (registro 7, 32-38) e "variacaoCarteiraBb" a variação (92-94).
+        var json = File.ReadAllText(Exemplo())
+            .Replace("\"convenio\": \"1234\"", "\"convenio\": \"1234567\", \"variacaoCarteiraBb\": \"019\"", StringComparison.Ordinal)
+            .Replace("\"carteira\": \"19\"", "\"carteira\": \"17\"", StringComparison.Ordinal);
+        var entrada = Gravar("bb400.json", json);
+
+        var resultado = Cli.Executar(["generate", entrada, "--bank", "1", "--layout", "400"]);
+
+        Assert.Equal(0, resultado.CodigoSaida);
+        var linhas = Encoding.Latin1.GetString(resultado.ConteudoBinario!).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(3, linhas.Length);
+        Assert.Equal("1234567", linhas[1].Substring(31, 7));
+        Assert.Equal("019", linhas[1].Substring(91, 3));
+
+        var caminho = Gravar("bb400.rem", Encoding.Latin1.GetString(resultado.ConteudoBinario!));
+        Assert.Equal(0, Cli.Executar(["validate", caminho, "--bank", "1"]).CodigoSaida);
+        var inspecao = Cli.Executar(["inspect", caminho, "--bank", "1"]);
+        Assert.Equal(0, inspecao.CodigoSaida);
+        Assert.Contains("DetalheRemessaBancoDoBrasil400", inspecao.Texto, StringComparison.Ordinal);
+        Assert.Contains("Variação da Carteira", inspecao.Texto, StringComparison.Ordinal);
+    }
+
     private static string Exemplo() =>
         Path.Combine(AppContext.BaseDirectory, "examples", "titulos.json");
 

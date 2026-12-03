@@ -16,6 +16,7 @@ public class Cnab400RemessaTests
     [InlineData(237, 3)]
     [InlineData(748, 3)]
     [InlineData(77, 3)]
+    [InlineData(1, 4)]
     public void Remessa_TemLinhasDe400PosicoesENumeroSequencial(int codigo, int quantidadeLinhas)
     {
         var linhas = GeradorRemessa400.GerarLinhas(Milestone3Fixtures.Remessa400(Bancos.Obter(codigo)));
@@ -118,8 +119,10 @@ public class Cnab400RemessaTests
     [Fact]
     public void Remessa_RejeitaBancoSemLayout400()
     {
+        // Plano de melhorias 2026-12, item 11: o BB ganhou remessa CNAB 400
+        // (convênio de 7 dígitos); o banco sem layout passou a ser o Santander.
         Assert.Throws<ArgumentException>(() =>
-            GeradorRemessa400.GerarLinhas(Milestone3Fixtures.Remessa400(Bancos.BancoDoBrasil)));
+            GeradorRemessa400.GerarLinhas(Milestone3Fixtures.Remessa400(Bancos.Santander)));
     }
 
     // ------------------------------------------------------------------
