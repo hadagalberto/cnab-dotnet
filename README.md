@@ -11,14 +11,14 @@ Cada "sim" tem ao menos um teste, listado por célula em
 
 | Banco | Código | 240 cobrança remessa | 240 cobrança retorno | 240 pagamento remessa | 240 pagamento retorno | 400 remessa | 400 retorno |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Banco do Brasil | 001 | sim | sim | sim | sim | sim (convênio de 7 dígitos) | **não** |
+| Banco do Brasil | 001 | sim | sim | sim | sim¹ | sim (convênio de 7 dígitos) | **não** |
 | Santander | 033 | sim | sim (H7815) | sim | não verificado¹ | **não** | **não** |
 | Caixa Econômica Federal | 104 | sim | não verificado² | sim | não verificado¹ | **não** | **não** |
 | Bradesco | 237 | sim | sim³ | sim | não verificado¹ | sim⁴ | sim⁴ |
 | Itaú | 341 | sim | sim | sim | não verificado¹ | sim | sim |
 | Sicredi | 748 | sim | sim³ | sim | não verificado¹ | sim⁴ | sim⁴ |
 | Sicoob | 756 | sim | não verificado² | sim | não verificado¹ | **não** | **não** |
-| Banco Inter | 077 | **não** | **não** | sim | sim (ocorrências) | sim | sim |
+| Banco Inter | 077 | **não** | **não** | sim | sim¹ (ocorrências) | sim | sim |
 | BTG Pactual | 208 | sim | sim³ | não verificado⁵ | não verificado¹ | **não** | **não** |
 
 **Não suportado:** CNAB 400 de Santander, Caixa e Sicoob; retorno CNAB 400 do
@@ -29,8 +29,10 @@ use o [BoletoNetCore](https://github.com/BoletoNet/BoletoNetCore). O que está
 planejado está em [Roadmap](#roadmap).
 
 1. O leitor lê os segmentos A, J, O e Z nas posições FEBRABAN V10.9 e
-   interpreta as ocorrências pela tabela G059; só há teste com arquivos do
-   Banco do Brasil e do Inter.
+   interpreta as ocorrências pela tabela G059. Os testes usam linhas
+   sintéticas nessas posições com o código do Banco do Brasil (e do Inter,
+   só ocorrências); nenhum manual de retorno de pagamentos por banco foi
+   conferido.
 2. O leitor aplica o segmento T FEBRABAN; as posições não foram conferidas no
    manual do banco nesta revisão.
 3. Testado com o segmento T no layout FEBRABAN; o manual CNAB 240 do banco

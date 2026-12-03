@@ -436,10 +436,12 @@ teste que prove o layout do banco.
 
 | ID | Documento | Versão | URL | Uso |
 | --- | --- | --- | --- | --- |
-| BB4 | Banco do Brasil, *Soluções em Recebimentos — Cobrança BB — Layout de Arquivo Remessa CNAB400 — Convênios com numeração acima de 1.000.000* (Doc2627 CBR641 Pos7) | março/2018 | https://www.bb.com.br/docs/portal/pub/Doc2627CBR641Pos7.pdf | Registros 0, 7, 5 (multa, serviço 99) e 9; notas 02, 04, 06, 07, 09, 12, 13, 15-17, 24, 25 |
+| BB4 | Banco do Brasil, *Soluções em Recebimentos — Cobrança BB — Layout de Arquivo Remessa CNAB400 — Convênios com numeração acima de 1.000.000* (Doc2627 CBR641 Pos7) | março/2018 | https://www.bb.com.br/docs/portal/pub/Doc2627CBR641Pos7.pdf (PDF obtido nesta URL em 2026-12-03) | Registros 0, 7, 5 (multa, serviço 99) e 9; notas 02, 04, 06, 07, 09, 12, 13, 15-17, 24, 25 |
 
-O manual de **retorno** CNAB 400 do BB (CBR643) não foi conferido: o retorno
-BB 400 não foi implementado.
+O manual de **retorno** CNAB 400 do BB (CBR643) não foi conferido — em
+2026-12-03, https://www.bb.com.br/docs/portal/pub/Doc2628CBR643Pos7.pdf
+respondeu 404 e a cópia no TDN TOTVS, 403 — e o retorno BB 400 não foi
+implementado.
 
 ### CNAB 240 cobrança — remessa
 
@@ -479,14 +481,14 @@ das linhas e trailers).
 
 | Banco | Testes |
 | --- | --- |
-| 001 | `Cnab240RetornoPagamentoTests.SegmentoA_ComZ_ExpoeValorDataEAutenticacao`, `SegmentoJ_ComJ52EZ_ExpoeValorPagoEAutenticacao`, `SegmentoO_Agendado_NaoEfetivado`, `OcorrenciaPagamento_02_EhCancelamentoDaG059ENaoEntradaConfirmada` |
+| 001 (linhas sintéticas nas posições FEBRABAN V10.9 com código 001; não há arquivo real do BB) | `Cnab240RetornoPagamentoTests.SegmentoA_ComZ_ExpoeValorDataEAutenticacao`, `SegmentoJ_ComJ52EZ_ExpoeValorPagoEAutenticacao`, `SegmentoO_Agendado_NaoEfetivado`, `OcorrenciaPagamento_02_EhCancelamentoDaG059ENaoEntradaConfirmada` |
 | 077 | `Cnab240RetornoBancosAdicionaisTests.RetornoInterPagamento_ParseiaOcorrenciasNaFaixa231A240` |
 
 ### CNAB 400 — remessa
 
 | Banco | Testes |
 | --- | --- |
-| 001 | `Cnab400BancoDoBrasilTests.BancoDoBrasil_Convenio7_CamposDoManual` e os demais testes da classe (BB4), `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(BancoDoBrasil400)` |
+| 001 | `Cnab400BancoDoBrasilTests.BancoDoBrasil_Convenio7_CamposDoManual`, `BancoDoBrasil_DescontoEAbatimento_Notas11E31` e os demais testes da classe (BB4), `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(BancoDoBrasil400)` |
 | 341 | `Cnab400RemessaTests.RemessaItau_UsaAgencia4Conta5Carteira3ENossoNumero8`, `Cnab400BancoDoBrasilTests.Itau_EspecieDaNota10` |
 | 237 | `Cnab400RemessaTests.RemessaBradesco_UsaCarteira3Agencia5Conta7ENossoNumeroComDV`, `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(Bradesco400)` |
 | 748 | `Cnab400RemessaTests.RemessaSicredi_UsaLiteralSicrediDataAnsiENossoNumero9`, `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(Sicredi400)` |

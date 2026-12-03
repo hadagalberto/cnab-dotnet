@@ -11,14 +11,14 @@ Every "yes" has at least one test, listed per cell in
 
 | Bank | Code | 240 collection remessa | 240 collection retorno | 240 payment remessa | 240 payment retorno | 400 remessa | 400 retorno |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Banco do Brasil | 001 | yes | yes | yes | yes | yes (7-digit convênio) | **no** |
+| Banco do Brasil | 001 | yes | yes | yes | yes¹ | yes (7-digit convênio) | **no** |
 | Santander | 033 | yes | yes (H7815) | yes | not verified¹ | **no** | **no** |
 | Caixa Econômica Federal | 104 | yes | not verified² | yes | not verified¹ | **no** | **no** |
 | Bradesco | 237 | yes | yes³ | yes | not verified¹ | yes⁴ | yes⁴ |
 | Itaú | 341 | yes | yes | yes | not verified¹ | yes | yes |
 | Sicredi | 748 | yes | yes³ | yes | not verified¹ | yes⁴ | yes⁴ |
 | Sicoob | 756 | yes | not verified² | yes | not verified¹ | **no** | **no** |
-| Banco Inter | 077 | **no** | **no** | yes | yes (occurrences) | yes | yes |
+| Banco Inter | 077 | **no** | **no** | yes | yes¹ (occurrences) | yes | yes |
 | BTG Pactual | 208 | yes | yes³ | not verified⁵ | not verified¹ | **no** | **no** |
 
 **Not supported:** CNAB 400 for Santander, Caixa and Sicoob; the Banco do
@@ -30,8 +30,9 @@ target. To render the boleto itself, use
 in the [Roadmap](#roadmap).
 
 1. The reader reads segments A, J, O and Z at the FEBRABAN V10.9 positions
-   and interprets occurrences with table G059; only Banco do Brasil and Inter
-   files are tested.
+   and interprets occurrences with table G059. The tests use synthetic lines
+   at those positions with the Banco do Brasil bank code (and Inter's, for
+   occurrences only); no bank's payment retorno manual was checked.
 2. The reader applies the FEBRABAN segment T; the positions were not checked
    against the bank's manual in this review.
 3. Tested with segment T in the FEBRABAN layout; the bank's CNAB 240 manual

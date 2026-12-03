@@ -152,6 +152,25 @@ public class Cnab400BancoDoBrasilTests
     }
 
     [Fact]
+    public void BancoDoBrasil_DescontoEAbatimento_Notas11E31()
+    {
+        // Nota 11 (a): data limite do desconto em 174-179 (DDMMAA) e valor em
+        // 180-192 com duas casas decimais. Nota 31: abatimento em 206-218.
+        var remessa = ComTitulo(t => t with
+        {
+            Desconto = new Desconto { Valor = 10.00m, DataLimite = new DateOnly(2026, 12, 10) },
+            Abatimento = 5.00m,
+        });
+
+        var d = GeradorRemessa400.GerarLinhas(remessa)[1];
+
+        Assert.Equal("101226", Pos(d, 174, 179));
+        Assert.Equal("0000000001000", Pos(d, 180, 192));
+        Assert.Equal(new string('0', 13), Pos(d, 193, 205));
+        Assert.Equal("0000000000500", Pos(d, 206, 218));
+    }
+
+    [Fact]
     public void BancoDoBrasil_ConvenioLiderDiferente_VaiSoNoHeader()
     {
         // Nota 04: convênio líder no header (130-136); o convênio de cobrança
