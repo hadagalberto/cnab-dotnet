@@ -77,6 +77,7 @@ public class PropriedadesTodosLayoutsTests
             var ultima = linhas[^1];
             var corretoTrailer = remessa.Banco.Codigo switch
             {
+                1 => RegistroCnab<TrailerRemessaBancoDoBrasil400>.Ler(ultima).NumeroSequencial == linhas.Count,
                 341 => RegistroCnab<TrailerRemessaItau400>.Ler(ultima).NumeroSequencial == linhas.Count,
                 237 => RegistroCnab<TrailerRemessaBradesco400>.Ler(ultima).NumeroSequencial == linhas.Count,
                 748 => RegistroCnab<TrailerRemessaSicredi400>.Ler(ultima).NumeroSequencial == linhas.Count,

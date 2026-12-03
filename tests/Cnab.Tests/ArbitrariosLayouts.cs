@@ -15,6 +15,13 @@ public static class ArbitrariosLayouts
     /// <summary>Bancos com CNAB 400 de cobrança implementado.</summary>
     public static readonly int[] Bancos400 = [77, 237, 341, 748];
 
+    /// <summary>
+    /// Bancos com remessa CNAB 400: os de <see cref="Bancos400"/> e o Banco do
+    /// Brasil (plano de melhorias 2026-12, item 11; o retorno BB 400 não foi
+    /// implementado).
+    /// </summary>
+    public static readonly int[] BancosRemessa400 = [1, .. Bancos400];
+
     /// <summary>Dados de um retorno 240 sintético.</summary>
     /// <param name="CodigoBanco">Código do banco.</param>
     /// <param name="QuantidadeItens">Quantidade de pares T/U.</param>
@@ -50,10 +57,10 @@ public static class ArbitrariosLayouts
          select CriarRemessaPagamento(codigo, centavos, new DateOnly(2026, mes, dia)))
         .ToArbitrary();
 
-    /// <summary>Gera remessas 400 de cobrança válidas para os quatro bancos suportados.</summary>
+    /// <summary>Gera remessas 400 de cobrança válidas para os cinco bancos com remessa 400.</summary>
     /// <returns>Arbitrário de <see cref="Remessa400"/>.</returns>
     public static Arbitrary<Remessa400> Remessas400() =>
-        (from codigo in Gen.Elements(Bancos400)
+        (from codigo in Gen.Elements(BancosRemessa400)
          from quantidade in Gen.Choose(1, 3)
          from centavos in Gen.Choose(1, 9_999_999)
          from dia in Gen.Choose(1, 27)
