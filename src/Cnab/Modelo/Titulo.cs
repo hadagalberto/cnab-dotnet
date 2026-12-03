@@ -274,7 +274,10 @@ public sealed record Protesto
     /// <summary>
     /// Dias após o vencimento para a ação. Sicredi exige entre 3 e 99 dias
     /// (API de Cobrança v3.x, campo diasProtestoAuto/diasNegativacaoAuto);
-    /// demais manuais usam faixas semelhantes.
+    /// demais manuais usam faixas semelhantes. No CNAB 240 do Sicredi, 3 ou 4
+    /// dias são lidos como dias úteis (37.3P) e são rejeitados para os tipos
+    /// em dias corridos; o BB aceita protesto em 6 a 29, 35 ou 40 dias
+    /// corridos (Particularidades 37.3P). Ignorado para os tipos sem prazo.
     /// </summary>
     public required int Dias { get; init; }
 
