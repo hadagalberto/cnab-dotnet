@@ -50,11 +50,18 @@ jobs:
         run: dotnet test Cnab.slnx -c Release --no-build --no-restore -m:1
 
       - name: CLI smoke (validate/parse/inspect/generate)
+        shell: bash
         run: |
+          output="${RUNNER_TEMP:?}/remessa.rem"
           dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- validate tests/Cnab.Tests/Golden/341_cobranca_400.rem
           dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- parse tests/Cnab.Tests/Golden/341_cobranca_400.ret --json
           dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- inspect tests/Cnab.Tests/Golden/341_cobranca_400.rem --bank 341
-          dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- generate examples/titulos.json --bank 237 --layout 400 --output "$RUNNER_TEMP/remessa.rem"
+          dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- generate examples/titulos.json --bank 237 --layout 400 --output "$output"
+          # Bradesco CNAB 400: the header, detail and trailer each have 400 bytes plus CRLF.
+          if [[ ! -f "$output" ]] || [[ $(wc -c < "$output") -ne $((3 * (400 + 2))) ]]; then
+            echo "::error::Expected a 1206-byte remessa in RUNNER_TEMP."
+            exit 1
+          fi
 
       - name: Benchmark entry point
         run: dotnet run --project benchmarks/Cnab.Benchmarks -c Release --no-build -- --list flat
