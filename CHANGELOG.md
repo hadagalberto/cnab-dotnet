@@ -5,7 +5,17 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-## [Não publicado]
+## [Unreleased]
+
+### Auditoria independente 2026-12
+
+- Leitura Banco do Brasil CBR643 (convênios de 7 dígitos) e segmento T de
+  retorno CAIXA SIGCB, com vetores sintéticos dos manuais oficiais.
+- Remessas Pix com chave no segmento B e BR Code nos segmentos J/J-52.
+  A remessa de boleto valida os DVs antes de emitir o segmento J.
+- Validação de estrutura e totais de remessa, mensagens de erro em campos
+  fora da faixa e limites de leitura da CLI. O resumo está em
+  [docs/AUDIT-CODEX-2026-12.md](docs/AUDIT-CODEX-2026-12.md).
 
 ### Adicionado (plano de melhorias 2026-12)
 

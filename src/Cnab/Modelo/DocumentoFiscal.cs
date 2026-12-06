@@ -22,12 +22,21 @@ public sealed record DocumentoFiscal
             throw new ArgumentException("Documento fiscal não pode ser vazio.", nameof(digitos));
         }
 
-        var apenasDigitos = new string([.. digitos.Where(char.IsDigit)]);
+        var texto = digitos.AsSpan().Trim();
+        var apenasDigitos = texto.Length switch
+        {
+            14 when texto[3] == '.' && texto[7] == '.' && texto[11] == '-' =>
+                string.Concat(texto[..3], texto.Slice(4, 3), texto.Slice(8, 3), texto[12..]),
+            18 when texto[2] == '.' && texto[6] == '.' && texto[10] == '/' && texto[15] == '-' =>
+                string.Concat(texto[..2], texto.Slice(3, 3), texto.Slice(7, 3), texto.Slice(11, 4)) + texto[16..].ToString(),
+            11 or 14 => texto.ToString(),
+            _ => string.Empty,
+        };
         EhCnpj = apenasDigitos.Length == 14;
-        if (apenasDigitos.Length is not (11 or 14))
+        if (apenasDigitos.Length == 0 || apenasDigitos.AsSpan().IndexOfAnyExceptInRange('0', '9') != -1)
         {
             throw new ArgumentException(
-                $"Documento fiscal deve ter 11 dígitos (CPF) ou 14 (CNPJ); recebidos {apenasDigitos.Length}.",
+                "Informe um CPF de 11 dígitos ou um CNPJ numérico de 14 dígitos, com ou sem a pontuação padrão.",
                 nameof(digitos));
         }
 

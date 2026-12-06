@@ -260,22 +260,18 @@ public class JurosMultaDescontoTests
     // CNAB 400
     // ------------------------------------------------------------------
 
-    // Sicredi 400: a posição 19 diz se 161-173 é valor ("A") ou percentual
-    // ("B"), e o percentual era gravado cru para as duas bases, diária e
-    // mensal, então uma delas saía 30 vezes errada. O manual CNAB 400 do
-    // Sicredi não pôde ser aberto (HTTP 403 em 2026-12-03); BoletoNetCore
-    // grava ali o PercentualJurosDia e br_boleto grava percentual/30, ou
-    // seja, as duas tratam "B" como taxa diária. Para não depender disso,
-    // todo juro vai como valor em reais por dia (tipo "A"), que é unívoco.
+    // Sicredi, CNAB 400 Cobrança, §8.2: 19 = A (valor), B (% diário), C (% mensal).
+    // O campo 161–173 preserva o valor ou a taxa contratada com duas casas implícitas.
+    // https://developers.sicredi.com.br/public/docs/getting-started-cnabs-400-billing
     [Theory]
-    [InlineData(TipoJuros.PercentualMensal, "2", "0000000000100")]
-    [InlineData(TipoJuros.PercentualDiario, "0.1", "0000000000150")]
-    [InlineData(TipoJuros.ValorDiario, "0.50", "0000000000050")]
-    public void Sicredi400_JurosSempreTipoValorEmReaisPorDia(TipoJuros tipo, string valor, string esperado)
+    [InlineData(TipoJuros.PercentualMensal, "2", "C", "0000000000200")]
+    [InlineData(TipoJuros.PercentualDiario, "0.1", "B", "0000000000010")]
+    [InlineData(TipoJuros.ValorDiario, "0.50", "A", "0000000000050")]
+    public void Sicredi400_PreservaBaseEValorDosJuros(TipoJuros tipo, string valor, string codigo, string esperado)
     {
         var detalhe = GeradorRemessa400.GerarLinhas(Remessa400(748, NovoJuros(tipo, valor)))[1];
 
-        Assert.Equal("A", Pos(detalhe, 19, 19));
+        Assert.Equal(codigo, Pos(detalhe, 19, 19));
         Assert.Equal(esperado, Pos(detalhe, 161, 173));
     }
 
