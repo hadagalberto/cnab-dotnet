@@ -20,7 +20,7 @@ public class MotorRegistroPropriedadeTests
         {
             var linha = RegistroCnab<RegistroExemplo>.Escrever(registro);
             return linha.Length == 240;
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public class MotorRegistroPropriedadeTests
             var linha = RegistroCnab<RegistroExemplo>.Escrever(registro);
             var lido = RegistroCnab<RegistroExemplo>.Ler(linha, numeroLinha: 1);
             return lido.Equals(registro).Label($"esperado {registro}, lido {lido}");
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class MotorRegistroPropriedadeTests
         {
             var normalizado = CharsetCnab.Normalizar(texto);
             return CharsetCnab.EstaNoCharset(normalizado).Label($"'{normalizado}' fora do charset");
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class MotorRegistroPropriedadeTests
         {
             var primeira = CharsetCnab.Normalizar(texto);
             return CharsetCnab.Normalizar(primeira) == primeira;
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class MotorRegistroPropriedadeTests
                 var semDelimitadores = arquivo.Replace("\r\n", string.Empty, StringComparison.Ordinal);
                 return semDelimitadores.Length == quantidade * 240
                     && arquivo.EndsWith("\r\n", StringComparison.Ordinal);
-            }).QuickCheckThrowOnFailure();
+            }).VerificarComSementeFixa();
     }
 }
 

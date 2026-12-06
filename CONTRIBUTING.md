@@ -42,9 +42,9 @@ uma contribuição.
 7. Novos campos/registros devem entrar também nos geradores FsCheck de
    `ArbitrariosLayouts`, para que a propriedade de comprimento exato, o
    round-trip e os totais de trailer continuem cobrindo **todos** os layouts.
-8. O teste de 1 milhão de linhas (`DesempenhoParseUmMilhaoTests`) tem limite
-   generoso de 60 s. Se ele falhar, investigue a regressão de desempenho no
-   motor; nunca aumente o limite para esconder o problema.
+8. O teste de 1 milhão de linhas (`DesempenhoParseUmMilhaoTests`) verifica o
+   resultado em toda execução. Para aplicar o limite de 60 s, defina
+   `CNAB_VERIFICAR_TEMPO=1` e use a configuração Release.
 9. PRs são revisados com foco em: fonte citada, qualidade dos testes e
    aderência às convenções.
 

@@ -187,17 +187,21 @@ public static class CalculadoraDeTotais
     /// </summary>
     /// <param name="pagamento">Pagamento.</param>
     /// <returns>Quantidade de registros de detalhe.</returns>
-    internal static int SegmentosDoPagamento(Pagamento pagamento)
-    {
-        var barras = new string([.. (pagamento.CodigoDeBarras ?? string.Empty).Where(char.IsAsciiDigit)]);
-        return Arrecadacao.EhArrecadacao(barras) || pagamento.Tipo == TipoPagamento.TributoCodigoBarras
+    internal static int SegmentosDoPagamento(Pagamento pagamento) =>
+        TipoEfetivo(pagamento) == TipoPagamento.TributoCodigoBarras
             ? 1 // segmento O
             : 2; // A+B ou J+J-52
-    }
+
+    internal static TipoPagamento TipoEfetivo(Pagamento pagamento) =>
+        pagamento.Tipo == TipoPagamento.BoletoCodigoBarras
+            && !string.IsNullOrWhiteSpace(pagamento.CodigoDeBarras)
+            && Arrecadacao.EhArrecadacao(LinhaDigitavel.ExtrairDigitos(pagamento.CodigoDeBarras))
+                ? TipoPagamento.TributoCodigoBarras
+                : pagamento.Tipo;
 
     /// <summary>
     /// Quantidade de registros de um lote de pagamento: header + segmentos de
-    /// cada lançamento (A+B para TED/DOC/Pix, J+J-52 para boleto e O para
+    /// cada lançamento (A+B para TED/DOC/Pix por chave, J+J-52 para boleto/Pix QR e O para
     /// tributo/arrecadação) + trailer de lote. Corresponde ao campo G057 do
     /// trailer escrito pelo gerador.
     /// </summary>

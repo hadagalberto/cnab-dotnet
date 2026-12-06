@@ -3,6 +3,7 @@ namespace Cnab.Cli;
 using System.Collections.Concurrent;
 using System.Globalization;
 using Cnab.Arquivo;
+using Cnab.Layouts.Cnab240;
 using Cnab.Layouts.Cnab240.Registros;
 using Cnab.Layouts.Cnab400.Registros;
 using Cnab.Modelo;
@@ -31,14 +32,17 @@ public static class ArquivoCnab
     /// <param name="linhas">Linhas do arquivo.</param>
     /// <returns>Layout detectado.</returns>
     /// <exception cref="CliException">Arquivo vazio ou comprimento não suportado.</exception>
-    public static LayoutArquivo DetectarLayout(IReadOnlyList<string> linhas)
+    public static LayoutArquivo DetectarLayout(IReadOnlyList<string> linhas) =>
+        DetectarLayout(linhas.Count == 0 ? null : linhas[0]);
+
+    internal static LayoutArquivo DetectarLayout(string? primeira)
     {
-        if (linhas.Count == 0)
+        if (primeira is null)
         {
             throw new CliException("Arquivo vazio: esperado ao menos um registro.");
         }
 
-        return linhas[0].Length switch
+        return primeira.Length switch
         {
             240 => LayoutArquivo.Cnab240,
             400 => LayoutArquivo.Cnab400,
@@ -95,7 +99,7 @@ public static class ArquivoCnab
 
         if (layout == LayoutArquivo.Cnab240)
         {
-            return Tipo240(tipo, linha, banco);
+            return Tipo240(tipo, linha, banco, ehRemessa, null, null);
         }
 
         return Tipo400(tipo, banco, ehRemessa ?? EhRemessa(linha));
@@ -133,27 +137,47 @@ public static class ArquivoCnab
     /// <returns>Quantidade de posições.</returns>
     public static int Tamanho(Type tipo) => MetadadosRegistro.ObterTamanho(tipo);
 
-    private static Type? Tipo240(int tipo, string linha, Banco? banco)
+    internal static Type? ObterTipoNoArquivo(
+        LayoutArquivo layout, string linha, Banco? banco, bool ehRemessa, string header, bool pagamento)
+    {
+        if (layout == LayoutArquivo.Cnab240 && linha.Length >= 8 && char.IsAsciiDigit(linha[7]))
+        {
+            var h7815 = !ehRemessa && LeitorRetorno240.EhSantanderH7815(header);
+            return Tipo240(linha[7] - '0', linha, banco, ehRemessa, h7815, pagamento);
+        }
+
+        return ObterTipoRegistro(layout, linha, banco, ehRemessa);
+    }
+
+    private static Type? Tipo240(int tipo, string linha, Banco? banco, bool? remessa, bool? h7815, bool? pagamento)
     {
         var segmento = linha.Length > 13 ? linha[13] : ' ';
         return (tipo, segmento) switch
         {
-            (0, _) => banco?.Codigo == 33 ? typeof(HeaderArquivoSantander240) : typeof(HeaderArquivo240),
-            (1, _) => Operacao(linha) == 'C'
+            (0, _) when h7815 == true => typeof(HeaderArquivoRetornoSantander240),
+            (0, _) => banco?.Codigo == 33 && (remessa == true || h7815 is null)
+                ? typeof(HeaderArquivoSantander240) : typeof(HeaderArquivo240),
+            (1, _) => (pagamento ?? Operacao(linha) == 'C')
                 ? typeof(HeaderLotePagamento240)
+                : h7815 == true ? typeof(HeaderLoteRetornoSantander240)
                 : banco?.Codigo == 33
-                    ? typeof(HeaderLoteCobrancaSantander240)
+                    && (remessa == true || h7815 is null) ? typeof(HeaderLoteCobrancaSantander240)
                     : typeof(HeaderLoteCobranca240),
             (3, 'P') => banco?.Codigo == 33 ? typeof(SegmentoPSantander240) : typeof(SegmentoP240),
             (3, 'Q') => typeof(SegmentoQ240),
             (3, 'R') => typeof(SegmentoR240),
+            (3, 'T') when h7815 == true => typeof(SegmentoTSantander240),
+            (3, 'T') when banco?.Codigo == 341 && remessa == false => typeof(SegmentoTItau240),
+            (3, 'T') when banco?.Codigo == 104 && remessa == false => typeof(SegmentoTCaixa240),
             (3, 'T') => typeof(SegmentoT240),
             (3, 'U') => typeof(SegmentoU240),
-            (3, 'A') => typeof(SegmentoA240),
+            (3, 'A') => remessa == false ? typeof(SegmentoARetorno240) : typeof(SegmentoA240),
             (3, 'B') => typeof(SegmentoB240),
-            (3, 'J') => typeof(SegmentoJ240),
-            (3, 'O') => typeof(SegmentoO240),
-            (5, _) => Operacao(linha) == 'C' ? typeof(TrailerLotePagamento240) : typeof(TrailerLoteCobranca240),
+            (3, 'J') when linha.Length >= 19 && linha[14] == ' ' && linha.AsSpan(17, 2).SequenceEqual("52") => typeof(SegmentoJ52_240),
+            (3, 'J') => remessa == false ? typeof(SegmentoJRetorno240) : typeof(SegmentoJ240),
+            (3, 'O') => remessa == false ? typeof(SegmentoORetorno240) : typeof(SegmentoO240),
+            (3, 'Z') when remessa == false => typeof(SegmentoZ240),
+            (5, _) => (pagamento ?? Operacao(linha) == 'C') ? typeof(TrailerLotePagamento240) : typeof(TrailerLoteCobranca240),
             (9, _) => typeof(TrailerArquivo240),
             _ => null,
         };
@@ -176,6 +200,10 @@ public static class ArquivoCnab
             (1, 7, true) => typeof(DetalheRemessaBancoDoBrasil400),
             (1, 5, true) => typeof(MultaRemessaBancoDoBrasil400),
             (1, 9, true) => typeof(TrailerRemessaBancoDoBrasil400),
+            (1, 0, false) => typeof(HeaderRetornoBancoDoBrasil400),
+            (1, 7, false) => typeof(DetalheRetornoBancoDoBrasil400),
+            (1, 2 or 3 or 5, false) => typeof(AuxiliarRetornoBancoDoBrasil400),
+            (1, 9, false) => typeof(TrailerRetornoBancoDoBrasil400),
             (341, 0, true) => typeof(HeaderRemessaItau400),
             (341, 1, true) => typeof(DetalheRemessaItau400),
             (341, 2, true) => typeof(RegistroMultaRemessaItau400),

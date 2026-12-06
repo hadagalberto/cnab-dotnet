@@ -291,20 +291,25 @@ public static class GeradorRemessa400
             var nossoNumero = NossoNumeroSicredi(remessa, titulo.NossoNumero);
             var endereco = titulo.Pagador.Endereco;
             var protesto = ProtestoSicredi(titulo.Protesto);
+            var juros = titulo.Juros;
+            if (juros is not null && decimal.Round(juros.Valor, 2, MidpointRounding.ToEven) == 0m)
+            {
+                throw new ArgumentException("Valor ou taxa de juros não pode ser representado por 0,00 no CNAB 400 Sicredi.", nameof(remessa));
+            }
+
             linhas.Add(RegistroCnab<DetalheRemessaSicredi400>.Escrever(new DetalheRemessaSicredi400
             {
-                DataInicioJuros = titulo.Juros is null ? Zeros(8) : DataAnsi(titulo.Juros.DataInicio),
+                DataInicioJuros = juros is null ? Zeros(8) : DataAnsi(juros.DataInicio),
                 DataInicioMulta = titulo.Multa is null ? Zeros(8) : DataAnsi(titulo.Multa.DataInicio),
                 NossoNumero = nossoNumero,
                 DataInstrucao = DataAnsi(remessa.DataGeracao),
-                // Posição 19: "A" = 161-173 em reais, "B" = percentual. Todo
-                // juro vai como "A" com o valor por dia em reais: o percentual
-                // era gravado cru tanto para taxa diária quanto mensal, então
-                // uma das duas saía 30 vezes errada. O manual CNAB 400 do
-                // Sicredi não pôde ser aberto (HTTP 403 em 2026-12-03);
-                // BoletoNetCore e br_boleto tratam "B" como taxa diária. O tipo
-                // "A" não depende dessa leitura. Sem juros, mantém "B" com zero.
-                TipoJuros = titulo.Juros is null ? "B" : "A",
+                // Sicredi CNAB 400 Cobrança §8.2, campos 19 e 161–173.
+                TipoJuros = juros?.Tipo switch
+                {
+                    TipoJuros.ValorDiario => "A",
+                    TipoJuros.PercentualMensal => "C",
+                    _ => "B",
+                },
                 TipoMulta = titulo.Multa?.Tipo is TipoMulta.Valor ? "A" : "B",
                 DescontoAntecipacao = 0m,
                 MultaPercentual = titulo.Multa is { Tipo: TipoMulta.Percentual } multa ? multa.Valor : 0m,
@@ -318,7 +323,7 @@ public static class GeradorRemessa400
                 DataEmissao = titulo.DataEmissao,
                 InstrucaoProtesto = protesto.Protestar ? 6 : 0,
                 DiasProtesto = protesto.Protestar ? titulo.Protesto!.Dias : 0,
-                JurosDia = JurosDiarioEmReais(titulo),
+                JurosDia = juros?.Valor ?? 0m,
                 DataLimiteDesconto = titulo.Desconto?.DataLimite,
                 Desconto = titulo.Desconto?.Valor ?? 0m,
                 InstrucaoNegativacao = protesto.Negativar ? 6 : 0,

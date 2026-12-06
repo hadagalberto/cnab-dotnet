@@ -2,14 +2,20 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
 
 jobs:
   build-test:
     name: build-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -17,14 +23,22 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup .NET (8 + 10)
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             8.0.x
             10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', '**/nuget.config') }}
 
       - name: Restore
         run: dotnet restore Cnab.slnx
@@ -33,20 +47,24 @@ jobs:
         run: dotnet build Cnab.slnx -c Release --no-restore
 
       - name: Test (net8.0 + net10.0)
-        run: dotnet test tests/Cnab.Tests/Cnab.Tests.csproj -c Release --no-build
-
-      # Verificação cruzada com a BoletoNetCore (oráculo de teste, plano de
-      # melhorias 2026-12, item 5). Um SO basta: compara texto gerado.
-      - name: Cross-check with BoletoNetCore (ubuntu)
-        if: runner.os == 'Linux'
-        run: dotnet test tests/Cnab.CrossCheck.Tests/Cnab.CrossCheck.Tests.csproj -c Release --no-build
+        run: dotnet test Cnab.slnx -c Release --no-build --no-restore -m:1
 
       - name: CLI smoke (validate/parse/inspect/generate)
+        shell: bash
         run: |
+          output="${RUNNER_TEMP:?}/remessa.rem"
           dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- validate tests/Cnab.Tests/Golden/341_cobranca_400.rem
           dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- parse tests/Cnab.Tests/Golden/341_cobranca_400.ret --json
           dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- inspect tests/Cnab.Tests/Golden/341_cobranca_400.rem --bank 341
-          dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- generate examples/titulos.json --bank 237 --layout 400 --output "$RUNNER_TEMP/remessa.rem"
+          dotnet run --project src/Cnab.Cli -c Release --no-build --framework net10.0 -- generate examples/titulos.json --bank 237 --layout 400 --output "$output"
+          # Bradesco CNAB 400: the header, detail and trailer each have 400 bytes plus CRLF.
+          if [[ ! -f "$output" ]] || [[ $(wc -c < "$output") -ne $((3 * (400 + 2))) ]]; then
+            echo "::error::Expected a 1206-byte remessa in RUNNER_TEMP."
+            exit 1
+          fi
+
+      - name: Benchmark entry point
+        run: dotnet run --project benchmarks/Cnab.Benchmarks -c Release --no-build -- --list flat
 
       # Pacotes só como artefato local: nada é publicado (sem push, sem tag).
       - name: Pack and check packages (ubuntu)
@@ -55,9 +73,22 @@ jobs:
           dotnet pack Cnab.slnx -c Release --no-build -o artifacts
           sh scripts/verificar-pacote.sh artifacts
 
+      - name: Install and run the local CLI package (ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          cat > artifacts/cli.nuget.config <<'EOF'
+          <configuration><packageSources><clear/><add key="local" value="." /></packageSources></configuration>
+          EOF
+          dotnet tool install --tool-path artifacts/local-tool --configfile artifacts/cli.nuget.config Cnab.Cli
+          artifacts/local-tool/cnab --help
+
       - name: Consumer example from the local package (ubuntu)
         if: runner.os == 'Linux'
-        run: dotnet run --project examples/Consumer -c Release
+        env:
+          NUGET_PACKAGES: ${{ github.workspace }}/artifacts/consumer-packages
+        run: |
+          dotnet restore examples/Consumer
+          dotnet run --project examples/Consumer -c Release --no-restore
 
       - name: Lint (dotnet format)
         run: dotnet format Cnab.slnx --verify-no-changes --no-restore
