@@ -29,7 +29,7 @@ valores ou regras estabelecidas independentemente do código.
 | Requisito | Evidência e estado |
 | --- | --- |
 | Pacotes `Cnab` e `Cnab.Cli`, .NET 8/10, C# latest, nullable, analisadores e avisos como erros | Propriedades de build, compilação da solução e consumo dos pacotes locais. `DateOnly` mantém a justificativa da exclusão opcional de `netstandard2.0`. |
-| MIT, autoria, READMEs, CHANGELOG, CONTRIBUTING e GitHub Actions | Metadados de pacote e licença preservados. A matriz tem Ubuntu, Windows e macOS e dispara em push, pull request e execução manual. A CI hospedada fica a cargo do mantenedor. |
+| MIT, autoria, READMEs, CHANGELOG, CONTRIBUTING e GitHub Actions | Metadados de pacote e licença preservados. A matriz tem Ubuntu, Windows e macOS e dispara em push, pull request e execução manual. Os resultados hospedados estão na seção [Verificação no GitHub Actions](#verificação-no-github-actions). |
 | Manuais FEBRABAN 10.x e específicas por banco | A [matriz](layouts.md#matriz-de-suporte-e-testes-2026-12) cita os manuais reconsultados e os desvios testados. A cobertura por revisão de manual ainda é parcial, conforme abaixo. |
 | Motor declarativo, padding/charset, datas, precisão e erro contextual | `MotorRegistroTests`, `CharsetCnabTests`, `MotorRegistroPropriedadeTests`, C08. Os delegates continuam compilados por tipo e reutilizados. |
 | Larguras 240/400 e CRLF/LF | Goldens, `HostileInputTests`, C07. A CLI também aceita CR solto, preserva linha vazia interna para diagnóstico e descarta BOM UTF-8 inicial. |
@@ -55,8 +55,16 @@ falhas ou testes ignorados. Os testes de desempenho também passaram com
 
 O benchmark listou os quatro cenários. O verificador de pacotes passou,
 a ferramenta empacotada foi instalada a partir do feed local e o consumidor
-produziu três registros e 1.206 bytes. A execução da matriz hospedada ainda
-depende da revisão do mantenedor.
+produziu três registros e 1.206 bytes.
+
+## Verificação no GitHub Actions
+
+No commit `bd80c01`, Ubuntu, Windows e macOS passaram tanto no push quanto no
+pull request. O smoke test da CLI passou nas três plataformas, incluindo a
+verificação de 1.206 bytes no arquivo em `RUNNER_TEMP` (C13). A instalação da
+ferramenta e o exemplo do consumidor também passaram no Ubuntu.
+[CI #27 (push)](https://github.com/hadagalberto/cnab-dotnet/actions/runs/47684116090),
+[CI #28 (pull request)](https://github.com/hadagalberto/cnab-dotnet/actions/runs/47684121196).
 
 ## Suspeitas sem confirmação
 
