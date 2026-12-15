@@ -35,17 +35,17 @@ public static class Caixa
     /// <exception cref="ArgumentException">Entradas fora do formato.</exception>
     public static string ComporNossoNumero(string tipoCobranca, string identificadorEmissao, string sequencial)
     {
-        if (tipoCobranca.Length != 1 || !tipoCobranca.All(char.IsDigit))
+        if (tipoCobranca.Length != 1 || !tipoCobranca.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Tipo de cobrança SIGCB deve ter 1 dígito.", nameof(tipoCobranca));
         }
 
-        if (identificadorEmissao.Length != 1 || !identificadorEmissao.All(char.IsDigit))
+        if (identificadorEmissao.Length != 1 || !identificadorEmissao.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Identificador de emissão SIGCB deve ter 1 dígito.", nameof(identificadorEmissao));
         }
 
-        if (sequencial.Length != 15 || !sequencial.All(char.IsDigit))
+        if (sequencial.Length != 15 || !sequencial.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Sequencial SIGCB deve ter 15 dígitos.", nameof(sequencial));
         }
@@ -65,7 +65,7 @@ public static class Caixa
     /// <exception cref="ArgumentException">Entrada fora do formato.</exception>
     public static int CalcularDvNossoNumero(string nossoNumeroSemDv)
     {
-        if (nossoNumeroSemDv.Length != 17 || !nossoNumeroSemDv.All(char.IsDigit))
+        if (nossoNumeroSemDv.Length != 17 || !nossoNumeroSemDv.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Nosso número SIGCB deve ter 17 dígitos.", nameof(nossoNumeroSemDv));
         }
@@ -88,7 +88,7 @@ public static class Caixa
     /// <exception cref="ArgumentException">Entrada fora do formato.</exception>
     public static int CalcularDvCodigoBeneficiario(string codigoBeneficiario)
     {
-        if (codigoBeneficiario.Length != 6 || !codigoBeneficiario.All(char.IsDigit))
+        if (codigoBeneficiario.Length != 6 || !codigoBeneficiario.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Código do beneficiário deve ter 6 dígitos.", nameof(codigoBeneficiario));
         }
@@ -113,14 +113,14 @@ public static class Caixa
     /// <exception cref="ArgumentException">Entradas fora do formato.</exception>
     public static string ComporCampoLivre(string codigoBeneficiario, string nossoNumeroSemDv)
     {
-        if (codigoBeneficiario.Length != 6 || !codigoBeneficiario.All(char.IsDigit))
+        if (codigoBeneficiario.Length != 6 || !codigoBeneficiario.All(char.IsAsciiDigit))
         {
             throw new ArgumentException(
                 "Use a variante de campo livre do SIGCB apenas com código do beneficiário de 6 dígitos (até 999999).",
                 nameof(codigoBeneficiario));
         }
 
-        if (nossoNumeroSemDv.Length != 17 || !nossoNumeroSemDv.All(char.IsDigit))
+        if (nossoNumeroSemDv.Length != 17 || !nossoNumeroSemDv.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Nosso número SIGCB deve ter 17 dígitos.", nameof(nossoNumeroSemDv));
         }
@@ -153,7 +153,7 @@ public static class Caixa
     /// <exception cref="ArgumentException">Entrada fora do formato.</exception>
     public static int CalcularDvConta(string conta)
     {
-        if (conta.Length != 12 || !conta.All(char.IsDigit))
+        if (conta.Length != 12 || !conta.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Conta Caixa deve ter 12 dígitos (sem operação e sem DV).", nameof(conta));
         }
@@ -175,12 +175,12 @@ public static class Caixa
     /// <exception cref="ArgumentException">Entradas fora do formato.</exception>
     public static int CalcularDvAgenciaConta(string agencia, string conta)
     {
-        if (agencia.Length != 4 || !agencia.All(char.IsDigit))
+        if (agencia.Length != 4 || !agencia.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Agência Caixa deve ter 4 dígitos.", nameof(agencia));
         }
 
-        if (conta.Length != 12 || !conta.All(char.IsDigit))
+        if (conta.Length != 12 || !conta.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Conta Caixa deve ter 12 dígitos.", nameof(conta));
         }
