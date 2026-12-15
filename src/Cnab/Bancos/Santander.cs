@@ -32,7 +32,7 @@ public static class Santander
     /// <exception cref="ArgumentException">Sequencial fora do formato.</exception>
     public static string ComporNossoNumero(string sequencial)
     {
-        if (sequencial.Length != 12 || !sequencial.All(char.IsDigit))
+        if (sequencial.Length != 12 || !sequencial.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Nosso número Santander deve ter 12 dígitos (sem DV).", nameof(sequencial));
         }
@@ -53,7 +53,7 @@ public static class Santander
     /// <exception cref="ArgumentException">Entrada fora do formato.</exception>
     public static int CalcularDvNossoNumero(string nossoNumeroSemDv)
     {
-        if (nossoNumeroSemDv.Length != 12 || !nossoNumeroSemDv.All(char.IsDigit))
+        if (nossoNumeroSemDv.Length != 12 || !nossoNumeroSemDv.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Nosso número Santander deve ter 12 dígitos.", nameof(nossoNumeroSemDv));
         }
@@ -84,12 +84,12 @@ public static class Santander
     /// <exception cref="ArgumentException">Entradas fora do formato.</exception>
     public static string ComporCampoLivre(string psk, string nossoNumeroComDv, ModalidadeCarteira modalidade)
     {
-        if (psk.Length != 7 || !psk.All(char.IsDigit))
+        if (psk.Length != 7 || !psk.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Código do beneficiário Santander (PSK) deve ter 7 dígitos.", nameof(psk));
         }
 
-        if (nossoNumeroComDv.Length != 13 || !nossoNumeroComDv.All(char.IsDigit))
+        if (nossoNumeroComDv.Length != 13 || !nossoNumeroComDv.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Nosso número Santander com DV deve ter 13 dígitos.", nameof(nossoNumeroComDv));
         }
@@ -115,12 +115,12 @@ public static class Santander
         string nossoNumeroComDv,
         ModalidadeCarteira modalidade)
     {
-        if (psk.Length != 7 || !psk.All(char.IsDigit))
+        if (psk.Length != 7 || !psk.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Código do beneficiário Santander (PSK) deve ter 7 dígitos.", nameof(psk));
         }
 
-        if (nossoNumeroComDv.Length != 8 || !nossoNumeroComDv.All(char.IsDigit))
+        if (nossoNumeroComDv.Length != 8 || !nossoNumeroComDv.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Nosso número curto Santander deve ter 8 dígitos (7 + DV).", nameof(nossoNumeroComDv));
         }

@@ -36,7 +36,7 @@ public sealed record Endereco
             throw new InvalidOperationException($"UF '{Uf}' inválida: use a sigla com 2 letras maiúsculas.");
         }
 
-        if (Cep.Length != 8 || !Cep.All(char.IsDigit))
+        if (Cep.Length != 8 || !Cep.All(char.IsAsciiDigit))
         {
             throw new InvalidOperationException($"CEP '{Cep}' inválido: use 8 dígitos, sem hífen.");
         }
