@@ -29,7 +29,7 @@ public static class Bradesco
     public static string ComporNossoNumero(string carteira, string sequencial)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sequencial);
-        if (sequencial.Length != 11 || !sequencial.All(char.IsDigit))
+        if (sequencial.Length != 11 || !sequencial.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Nosso número Bradesco deve ter 11 dígitos.", nameof(sequencial));
         }
@@ -51,12 +51,12 @@ public static class Bradesco
     /// <exception cref="ArgumentException">Entradas fora do formato.</exception>
     public static string CalcularDvNossoNumero(string carteira, string nossoNumero)
     {
-        if (carteira.Length != 2 || !carteira.All(char.IsDigit))
+        if (carteira.Length != 2 || !carteira.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Carteira Bradesco deve ter 2 dígitos.", nameof(carteira));
         }
 
-        if (nossoNumero.Length != 11 || !nossoNumero.All(char.IsDigit))
+        if (nossoNumero.Length != 11 || !nossoNumero.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Nosso número Bradesco deve ter 11 dígitos.", nameof(nossoNumero));
         }
@@ -88,22 +88,22 @@ public static class Bradesco
     /// <exception cref="ArgumentException">Entradas fora do formato.</exception>
     public static string ComporCampoLivre(string agencia, string carteira, string nossoNumeroSemDv, string conta)
     {
-        if (string.IsNullOrWhiteSpace(agencia) || !agencia.All(char.IsDigit) || agencia.Length > 4)
+        if (string.IsNullOrWhiteSpace(agencia) || !agencia.All(char.IsAsciiDigit) || agencia.Length > 4)
         {
             throw new ArgumentException("Agência Bradesco deve ter até 4 dígitos.", nameof(agencia));
         }
 
-        if (carteira.Length != 2 || !carteira.All(char.IsDigit))
+        if (carteira.Length != 2 || !carteira.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Carteira Bradesco deve ter 2 dígitos.", nameof(carteira));
         }
 
-        if (nossoNumeroSemDv.Length != 11 || !nossoNumeroSemDv.All(char.IsDigit))
+        if (nossoNumeroSemDv.Length != 11 || !nossoNumeroSemDv.All(char.IsAsciiDigit))
         {
             throw new ArgumentException("Nosso número Bradesco deve ter 11 dígitos.", nameof(nossoNumeroSemDv));
         }
 
-        if (string.IsNullOrWhiteSpace(conta) || !conta.All(char.IsDigit) || conta.Length > 7)
+        if (string.IsNullOrWhiteSpace(conta) || !conta.All(char.IsAsciiDigit) || conta.Length > 7)
         {
             throw new ArgumentException("Conta Bradesco deve ter até 7 dígitos.", nameof(conta));
         }

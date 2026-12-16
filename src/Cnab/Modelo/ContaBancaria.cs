@@ -40,12 +40,12 @@ public sealed record ContaBancaria
     /// <exception cref="InvalidOperationException">Campos com conteúdo inválido.</exception>
     public void Validar()
     {
-        if (string.IsNullOrWhiteSpace(Agencia) || !Agencia.All(char.IsDigit))
+        if (string.IsNullOrWhiteSpace(Agencia) || !Agencia.All(char.IsAsciiDigit))
         {
             throw new InvalidOperationException($"Agência '{Agencia}' inválida: use apenas dígitos, sem DV.");
         }
 
-        if (string.IsNullOrWhiteSpace(Conta) || !Conta.All(char.IsDigit))
+        if (string.IsNullOrWhiteSpace(Conta) || !Conta.All(char.IsAsciiDigit))
         {
             throw new InvalidOperationException($"Conta '{Conta}' inválida: use apenas dígitos, sem DV.");
         }

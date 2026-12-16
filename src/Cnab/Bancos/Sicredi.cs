@@ -158,7 +158,7 @@ public static class Sicredi
 
     private static void Exigir(string valor, int tamanho, string nome)
     {
-        if (valor.Length != tamanho || !valor.All(char.IsDigit))
+        if (valor.Length != tamanho || !valor.All(char.IsAsciiDigit))
         {
             throw new ArgumentException($"'{nome}' deve ter exatamente {tamanho} dígito(s).", nome);
         }

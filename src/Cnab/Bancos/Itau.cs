@@ -102,7 +102,7 @@ public static class Itau
 
     private static void ExigirDigitos(string valor, int tamanho, string nome)
     {
-        if (valor.Length != tamanho || !valor.All(char.IsDigit))
+        if (valor.Length != tamanho || !valor.All(char.IsAsciiDigit))
         {
             throw new ArgumentException($"'{nome}' deve ter exatamente {tamanho} dígito(s).", nome);
         }
