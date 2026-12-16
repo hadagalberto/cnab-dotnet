@@ -12,14 +12,10 @@ public static class ComandoInspect
     /// <returns>Tabela formatada.</returns>
     public static ResultadoCli Executar(Cli.Opcoes opcoes)
     {
-        if (!ArquivoTexto.TentarLer(opcoes.Alvo, out var conteudo, out var erroLeitura))
-        {
-            return ResultadoCli.Erro(erroLeitura);
-        }
-
         try
         {
-            var linhas = ArquivoCnab.SepararLinhas(conteudo);
+            using var leitor = new LeitorCnab(opcoes.Alvo);
+            var linhas = leitor.LerLinhas();
             var layout = ArquivoCnab.DetectarLayout(linhas);
             var ehRemessa = ArquivoCnab.EhRemessa(linhas[0], layout);
             var detectado = ArquivoCnab.DetectarBanco(linhas[0], layout);
@@ -38,10 +34,16 @@ public static class ComandoInspect
             };
 
             var vistos = new HashSet<Type>();
+            var pagamento = false;
             for (var i = 0; i < linhas.Count; i++)
             {
                 var linha = linhas[i];
-                var tipo = ArquivoCnab.ObterTipoRegistro(layout, linha, banco, ehRemessa);
+                if (layout == LayoutArquivo.Cnab240 && linha.Length > 8 && linha[7] == '1')
+                {
+                    pagamento = linha[8] == 'C';
+                }
+
+                var tipo = ArquivoCnab.ObterTipoNoArquivo(layout, linha, banco, ehRemessa, linhas[0], pagamento);
                 if (tipo is null || !vistos.Add(tipo))
                 {
                     continue;
@@ -73,6 +75,10 @@ public static class ComandoInspect
             }
 
             return ResultadoCli.Ok(string.Join(Environment.NewLine, saida) + Environment.NewLine);
+        }
+        catch (Exception ex) when (ex is not ArgumentException && ArquivoTexto.EhFalhaDeArquivo(ex))
+        {
+            return ResultadoCli.Erro($"Não foi possível ler '{opcoes.Alvo}': {ex.Message}");
         }
         catch (Exception ex) when (ex is CliException or CampoCnabException or TamanhoRegistroException
                                        or ArgumentException or FormatException or InvalidOperationException)

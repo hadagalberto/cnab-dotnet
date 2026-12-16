@@ -496,7 +496,7 @@ public static class GeradorRemessa240
     {
         var conta = remessa.Cedente.Conta;
         var primeiroTipo = lote.Pagamentos.Count > 0
-            ? TipoEfetivo(lote.Pagamentos[0])
+            ? CalculadoraDeTotais.TipoEfetivo(lote.Pagamentos[0])
             : TipoPagamento.CreditoEmConta;
         var header = RegistroCnab<HeaderLotePagamento240>.Escrever(new HeaderLotePagamento240
         {
@@ -506,7 +506,8 @@ public static class GeradorRemessa240
             TipoOperacao = Codigos240.OperacaoPagamento.ToString(),
             TipoServico = int.Parse(Servico(primeiroTipo), CultureInfo.InvariantCulture),
             FormaLancamento = remessa.Opcoes.MapaFormaLancamento[primeiroTipo],
-            VersaoLayoutLote = perfil.VersaoLayoutLotePagamento,
+            VersaoLayoutLote = remessa.Banco.Codigo == 33 && primeiroTipo == TipoPagamento.PixQrCode
+                ? 30 : perfil.VersaoLayoutLotePagamento,
             TipoInscricaoEmpresa = remessa.Cedente.Documento.TipoInscricao,
             NumeroInscricaoEmpresa = Insercao(remessa.Cedente.Documento, 14),
             Convenio = remessa.Convenio.PadRight(20),
@@ -527,10 +528,11 @@ public static class GeradorRemessa240
             pagamento.Validar();
             soma += pagamento.Valor;
             sequencial++;
-            switch (TipoEfetivo(pagamento))
+            switch (CalculadoraDeTotais.TipoEfetivo(pagamento))
             {
                 case TipoPagamento.BoletoCodigoBarras:
-                    foreach (var linha in GerarBoleto(remessa, pagamento, numeroLote, sequencial))
+                case TipoPagamento.PixQrCode:
+                    foreach (var linha in GerarJ(remessa, pagamento, numeroLote, sequencial))
                     {
                         yield return linha;
                     }
@@ -566,46 +568,30 @@ public static class GeradorRemessa240
             }), perfil.AjustesTrailerLotePagamento);
     }
 
-    /// <summary>
-    /// O prefixo 8 identifica arrecadação mesmo quando o chamador marcou o
-    /// pagamento como boleto: o segmento correto é O, nunca J (que exigiria
-    /// banco/fator de vencimento inexistentes na arrecadação).
-    /// </summary>
-    private static TipoPagamento TipoEfetivo(Pagamento pagamento)
-    {
-        var digitos = new string([.. (pagamento.CodigoDeBarras ?? string.Empty).Where(char.IsAsciiDigit)]);
-        return Arrecadacao.EhArrecadacao(digitos)
-            ? TipoPagamento.TributoCodigoBarras
-            : pagamento.Tipo;
-    }
-
-    private static IEnumerable<string> GerarBoleto(
+    private static IEnumerable<string> GerarJ(
         Remessa240 remessa, Pagamento pagamento, int lote, int sequencial)
     {
-        var digitosBoleto = new string([.. pagamento.CodigoDeBarras!.Where(char.IsAsciiDigit)]);
-        if (Arrecadacao.EhArrecadacao(digitosBoleto))
+        var pix = pagamento.Tipo == TipoPagamento.PixQrCode ? PixQrCode240.Ler(pagamento.CodigoDeBarras!) : null;
+        if (pix?.ValorEstatico is { } valorEstatico && valorEstatico != pagamento.Valor)
         {
-            throw new ArgumentException(
-                "Arrecadação (prefixo 8) não pode ser paga como boleto: use TipoPagamento.TributoCodigoBarras.",
-                nameof(pagamento));
+            throw new ArgumentException("Valor do pagamento difere do valor fixo no BR Code Pix.", nameof(pagamento));
         }
 
-        var codigo = pagamento.CodigoDeBarras!.Length == LinhaDigitavel.TamanhoDigitos
-            ? LinhaDigitavel.ParaCodigoDeBarras(pagamento.CodigoDeBarras)
-            : pagamento.CodigoDeBarras;
+        var santanderPix = pix is not null && remessa.Banco.Codigo == 33;
+        var codigo = pix is null ? ValidarBoleto(pagamento.CodigoDeBarras!) : string.Empty;
         var j = RegistroCnab<SegmentoJ240>.Escrever(new SegmentoJ240
         {
             Banco = remessa.Banco.Codigo,
             Lote = lote,
             TipoRegistro = Codigos240.Detalhe,
             Sequencial = sequencial,
-            CodigoBarras = codigo,
+            CodigoBarras = pix is not null && !santanderPix ? new string('0', 44) : codigo,
             NomeBeneficiario = pagamento.NomeFavorecido,
-            DataVencimento = CodigoDeBarras.LerVencimento(codigo),
-            ValorTitulo = CodigoDeBarras.LerValor(codigo),
+            DataVencimento = pix is null ? CodigoDeBarras.LerVencimento(codigo, pagamento.Data) : null,
+            ValorTitulo = pix is null ? CodigoDeBarras.LerValor(codigo) : 0m,
             DataPagamento = pagamento.Data,
             ValorPagamento = pagamento.Valor,
-            CodigoMoeda = Codigos240.MoedaRealCodigo,
+            CodigoMoeda = santanderPix ? 0 : Codigos240.MoedaRealCodigo,
             NumeroDocumentoEmpresa = pagamento.NumeroDocumento,
         });
         yield return j;
@@ -623,7 +609,26 @@ public static class GeradorRemessa240
             NumeroInscricaoBeneficiario = Insercao(pagamento.DocumentoFavorecido, 15),
             NomeBeneficiario = pagamento.NomeFavorecido,
         });
-        yield return j52;
+        yield return pix is null ? j52 : j52[..131] + pix.Endereco.PadRight(79)
+            + (santanderPix ? string.Empty : pix.TxId).PadRight(30);
+    }
+
+    private static string ValidarBoleto(string entrada)
+    {
+        var digitos = LinhaDigitavel.ExtrairDigitos(entrada);
+        if (digitos.Length == LinhaDigitavel.TamanhoDigitos)
+        {
+            if (LinhaDigitavel.ConferirDvs(digitos))
+            {
+                return LinhaDigitavel.ParaCodigoDeBarras(digitos);
+            }
+        }
+        else if (CodigoDeBarras.ConferirDvGeral(digitos))
+        {
+            return digitos;
+        }
+
+        throw new ArgumentException("Dígito verificador do boleto não confere.", nameof(entrada));
     }
 
     private static SegmentoO240 MontarSegmentoO(
@@ -693,7 +698,7 @@ public static class GeradorRemessa240
         Remessa240 remessa, PerfilBanco240 perfil, Pagamento pagamento, int lote, int sequencial)
     {
         var documento = pagamento.DocumentoFavorecido;
-        if (perfil.SegmentoBComEndereco)
+        if (pagamento.Tipo != TipoPagamento.PixChave && perfil.SegmentoBComEndereco)
         {
             return RegistroCnab<SegmentoBEndereco240>.Escrever(new SegmentoBEndereco240
             {
@@ -707,15 +712,36 @@ public static class GeradorRemessa240
             });
         }
 
-        return RegistroCnab<SegmentoB240>.Escrever(new SegmentoB240
+        var chave = pagamento.Chave;
+        var forma = pagamento.Tipo == TipoPagamento.PixChave
+            ? chave!.Tipo switch
+            {
+                ChavePix.TipoChave.Celular => "01",
+                ChavePix.TipoChave.Email => "02",
+                ChavePix.TipoChave.Cpf or ChavePix.TipoChave.Cnpj => "03",
+                ChavePix.TipoChave.Aleatoria => "04",
+                _ => throw new ArgumentException("Tipo de chave Pix inválido.", nameof(pagamento)),
+            }
+            : string.Empty;
+        if (forma == "03" && chave!.Valor != documento.Digitos)
+        {
+            throw new ArgumentException("O CPF/CNPJ da chave Pix deve coincidir com o documento do favorecido.", nameof(pagamento));
+        }
+
+        var segmento = RegistroCnab<SegmentoB240>.Escrever(new SegmentoB240
         {
             Banco = remessa.Banco.Codigo,
             Lote = lote,
             TipoRegistro = Codigos240.Detalhe,
             Sequencial = sequencial,
+            FormaIniciacao = forma,
             TipoInscricaoFavorecido = documento.TipoInscricao,
             NumeroInscricaoFavorecido = Insercao(documento, 14),
         });
+        // G101 / Santander G035: o endereço usado pelo DICT é case-sensitive no arquivo.
+        return forma is "01" or "02" or "04"
+            ? segmento[..127] + chave!.Valor.PadRight(99) + segmento[226..]
+            : segmento;
     }
 
     private static string MontarHeaderArquivoSantander(Remessa240 remessa, PerfilBanco240 perfil) =>
@@ -1414,7 +1440,7 @@ public static class GeradorRemessa240
             // os lançamentos. Misturar TED/Pix/boleto/tributo num mesmo lote
             // produziria um header que não descreve os detalhes.
             var formas = lote.Pagamentos
-                .Select(p => remessa.Opcoes.MapaFormaLancamento[TipoEfetivo(p)])
+                .Select(p => remessa.Opcoes.MapaFormaLancamento[CalculadoraDeTotais.TipoEfetivo(p)])
                 .Distinct()
                 .ToArray();
             if (formas.Length > 1)

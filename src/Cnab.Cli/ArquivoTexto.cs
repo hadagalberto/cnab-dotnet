@@ -7,6 +7,7 @@ using System.Text;
 public static class ArquivoTexto
 {
     private static readonly byte[] BomUtf8 = [0xEF, 0xBB, 0xBF];
+    internal const int LimiteJsonCli = 64 * 1024 * 1024;
 
     /// <summary>
     /// Lê um arquivo como texto Latin-1. Um BOM UTF-8 no início é descartado:
@@ -37,7 +38,11 @@ public static class ArquivoTexto
     /// <exception cref="DecoderFallbackException">Bytes inválidos para UTF-8.</exception>
     public static string LerUtf8(string caminho)
     {
-        var bytes = File.ReadAllBytes(caminho);
+        return DecodificarUtf8(File.ReadAllBytes(caminho));
+    }
+
+    private static string DecodificarUtf8(byte[] bytes)
+    {
         var inicio = bytes.AsSpan().StartsWith(BomUtf8) ? BomUtf8.Length : 0;
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
         return utf8.GetString(bytes, inicio, bytes.Length - inicio);
@@ -52,6 +57,9 @@ public static class ArquivoTexto
     /// <param name="erro">Mensagem amigável quando falha.</param>
     /// <returns><see langword="true"/> quando a leitura termina com sucesso.</returns>
     public static bool TentarLerUtf8(string? caminho, out string conteudo, out string erro)
+        => TentarLerUtf8(caminho, tamanhoMaximo: null, out conteudo, out erro);
+
+    internal static bool TentarLerUtf8(string? caminho, int? tamanhoMaximo, out string conteudo, out string erro)
     {
         try
         {
@@ -60,7 +68,7 @@ public static class ArquivoTexto
                 throw new ArgumentException("O caminho não pode ser vazio.", nameof(caminho));
             }
 
-            conteudo = LerUtf8(caminho);
+            conteudo = tamanhoMaximo is { } limite ? LerUtf8Limitado(caminho, limite) : LerUtf8(caminho);
             erro = string.Empty;
             return true;
         }
@@ -72,6 +80,25 @@ public static class ArquivoTexto
                 : $"Não foi possível ler '{caminho}': {ex.Message}";
             return false;
         }
+    }
+
+    private static string LerUtf8Limitado(string caminho, int limite)
+    {
+        using var fluxo = File.OpenRead(caminho);
+        var tamanho = fluxo.Length;
+        if (tamanho > limite)
+        {
+            throw new IOException($"O JSON de entrada excede {limite / (1024 * 1024)} MiB.");
+        }
+
+        var bytes = new byte[(int)tamanho];
+        fluxo.ReadExactly(bytes);
+        if (fluxo.ReadByte() != -1)
+        {
+            throw new IOException("O JSON de entrada foi ampliado durante a leitura.");
+        }
+
+        return DecodificarUtf8(bytes);
     }
 
     /// <summary>
@@ -161,7 +188,7 @@ public static class ArquivoTexto
         }
     }
 
-    private static bool EhFalhaDeArquivo(Exception ex) =>
+    internal static bool EhFalhaDeArquivo(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or ArgumentException
             or NotSupportedException or SecurityException;
 }

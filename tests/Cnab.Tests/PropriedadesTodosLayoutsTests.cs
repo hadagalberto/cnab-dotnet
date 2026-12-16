@@ -6,7 +6,6 @@ using Cnab.Layouts.Cnab240;
 using Cnab.Layouts.Cnab240.Registros;
 using Cnab.Layouts.Cnab400;
 using Cnab.Layouts.Cnab400.Registros;
-using FsCheck;
 using FsCheck.Fluent;
 using Xunit;
 
@@ -26,7 +25,7 @@ public class PropriedadesTodosLayoutsTests
             var linhas = GeradorRemessa240.GerarLinhas(remessa);
             return (!linhas.Any(string.IsNullOrEmpty) && linhas.All(l => l.Length == Codigos240.TamanhoRegistro))
                 .Label($"banco {remessa.Banco.Codigo:000}, {linhas.Count} linhas");
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     [Fact]
@@ -51,7 +50,7 @@ public class PropriedadesTodosLayoutsTests
 
             return (corretoArquivo && corretosLotes)
                 .Label($"banco {remessa.Banco.Codigo:000}; arquivo={corretoArquivo}, lotes={corretosLotes}");
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     [Fact]
@@ -64,7 +63,7 @@ public class PropriedadesTodosLayoutsTests
             var esperado = remessa.LotesPagamento[0].Pagamentos.Sum(p => p.Valor);
             return (trailer.SomatoriaValores == esperado && trailer.QuantidadeRegistros > 2)
                 .Label($"banco {remessa.Banco.Codigo:000}: {trailer.SomatoriaValores} ≠ {esperado}");
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     [Fact]
@@ -88,7 +87,7 @@ public class PropriedadesTodosLayoutsTests
 
             return (corretoTamanho && corretoTrailer)
                 .Label($"banco {remessa.Banco.Codigo:000}: tamanho={corretoTamanho}, trailer={corretoTrailer}");
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     [Fact]
@@ -108,7 +107,7 @@ public class PropriedadesTodosLayoutsTests
                 && itens.Count == dados.QuantidadeItens
                 && itens.All(i => i.Ocorrencia?.Codigo == "06" && i.Valores?.ValorPago == dados.Valor))
                 .Label($"banco {dados.CodigoBanco:000}, itens {itens.Count}/{dados.QuantidadeItens}");
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     [Fact]
@@ -128,6 +127,6 @@ public class PropriedadesTodosLayoutsTests
                 && retorno.Itens.Count == dados.QuantidadeItens
                 && retorno.Itens.All(i => i.Valores?.ValorPago == esperado))
                 .Label($"banco {dados.CodigoBanco:000}, itens {retorno.Itens.Count}/{dados.QuantidadeItens}");
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 }

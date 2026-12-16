@@ -22,21 +22,17 @@ public static class ComandoParse
     /// <returns>Saída do comando.</returns>
     public static ResultadoCli Executar(Cli.Opcoes opcoes)
     {
-        if (!ArquivoTexto.TentarLer(opcoes.Alvo, out var conteudo, out var erroLeitura))
-        {
-            return ResultadoCli.Erro(erroLeitura);
-        }
-
         try
         {
-            var linhas = ArquivoCnab.SepararLinhas(conteudo);
-            var layout = ArquivoCnab.DetectarLayout(linhas);
-            if (ArquivoCnab.EhRemessa(linhas[0], layout))
+            using var leitor = new LeitorCnab(opcoes.Alvo);
+            var primeira = leitor.EspiarPrimeira();
+            var layout = ArquivoCnab.DetectarLayout(primeira);
+            if (ArquivoCnab.EhRemessa(primeira!, layout))
             {
                 throw new CliException("O arquivo informado não é um retorno (código remessa/retorno ≠ 2).");
             }
 
-            var detectado = ArquivoCnab.DetectarBanco(linhas[0], layout);
+            var detectado = ArquivoCnab.DetectarBanco(primeira!, layout);
             var banco = opcoes.Banco is null ? detectado : Bancos.Obter(opcoes.Banco.Value);
             if (opcoes.Banco is not null && detectado is not null && detectado.Codigo != banco!.Codigo)
             {
@@ -44,34 +40,18 @@ public static class ComandoParse
                     $"Banco do header ({detectado.Codigo:000}) difere do informado ({banco!.Codigo:000}).");
             }
 
-            object json;
-            string resumo;
             if (layout == LayoutArquivo.Cnab240)
             {
-                var retorno = LeitorRetorno240.Ler(conteudo, banco);
-                if (retorno.HeaderArquivo.CodigoRemessaRetorno != Codigos240.Retorno)
-                {
-                    throw new CliException("O arquivo informado não é um retorno (código remessa/retorno ≠ 2).");
-                }
-
-                json = Projeto240(retorno);
-                resumo = Resumo240(retorno);
-            }
-            else
-            {
-                var retorno = LeitorRetorno400.Ler(conteudo, banco);
-                if (retorno.HeaderArquivo.CodigoRemessaRetorno != Codigos400.Retorno)
-                {
-                    throw new CliException("O arquivo informado não é um retorno (código remessa/retorno ≠ 2).");
-                }
-
-                json = Projeto400(retorno);
-                resumo = Resumo400(retorno);
+                var retorno = LeitorRetorno240.Ler(leitor, banco);
+                return ResultadoCli.Ok(opcoes.Json ? Serializar(Projeto240(retorno)) : Resumo240(retorno));
             }
 
-            return ResultadoCli.Ok(opcoes.Json
-                ? JsonSerializer.Serialize(json, JsonOptions) + Environment.NewLine
-                : resumo);
+            var retorno400 = LeitorRetorno400.Ler(leitor, banco);
+            return ResultadoCli.Ok(opcoes.Json ? Serializar(Projeto400(retorno400)) : Resumo400(retorno400));
+        }
+        catch (Exception ex) when (ex is not ArgumentException && ArquivoTexto.EhFalhaDeArquivo(ex))
+        {
+            return ResultadoCli.Erro($"Não foi possível ler '{opcoes.Alvo}': {ex.Message}");
         }
         catch (Exception ex) when (ex is CliException or CampoCnabException or TamanhoRegistroException
                                        or ArgumentException or FormatException or InvalidOperationException)
@@ -79,6 +59,8 @@ public static class ComandoParse
             return ResultadoCli.Erro(ex.Message);
         }
     }
+
+    private static string Serializar(object json) => JsonSerializer.Serialize(json, JsonOptions) + Environment.NewLine;
 
     private static object? ProjetoPagamento(PagamentoRetorno240? pagamento) => pagamento is null
         ? null

@@ -253,7 +253,7 @@ public class ModeloTests
             var totais = lote.CalcularTotais();
             return totais.QuantidadeRegistros == quantidade
                 && totais.SomaValores == titulos.Sum(t => t.Valor);
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 
     // --------------------------- pagamento

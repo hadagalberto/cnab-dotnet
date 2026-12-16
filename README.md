@@ -11,9 +11,9 @@ Cada "sim" tem ao menos um teste, listado por célula em
 
 | Banco | Código | 240 cobrança remessa | 240 cobrança retorno | 240 pagamento remessa | 240 pagamento retorno | 400 remessa | 400 retorno |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Banco do Brasil | 001 | sim | sim | sim | sim¹ | sim (convênio de 7 dígitos) | **não** |
+| Banco do Brasil | 001 | sim | sim | sim | sim¹ | sim (convênio de 7 dígitos) | sim (CBR643, convênio de 7 dígitos) |
 | Santander | 033 | sim | sim (H7815) | sim | não verificado¹ | **não** | **não** |
-| Caixa Econômica Federal | 104 | sim | não verificado² | sim | não verificado¹ | **não** | **não** |
+| Caixa Econômica Federal | 104 | sim | sim (SIGCB) | sim | não verificado¹ | **não** | **não** |
 | Bradesco | 237 | sim | sim³ | sim | não verificado¹ | sim⁴ | sim⁴ |
 | Itaú | 341 | sim | sim | sim | não verificado¹ | sim | sim |
 | Sicredi | 748 | sim | sim³ | sim | não verificado¹ | sim⁴ | sim⁴ |
@@ -21,8 +21,8 @@ Cada "sim" tem ao menos um teste, listado por célula em
 | Banco Inter | 077 | **não** | **não** | sim | sim¹ (ocorrências) | sim | sim |
 | BTG Pactual | 208 | sim | sim³ | não verificado⁵ | não verificado¹ | **não** | **não** |
 
-**Não suportado:** CNAB 400 de Santander, Caixa e Sicoob; retorno CNAB 400 do
-Banco do Brasil; bancos Banrisul (041), Safra (422), Banco do Nordeste (004),
+**Não suportado:** CNAB 400 de Santander, Caixa e Sicoob. Bancos fora da matriz
+incluem Banrisul (041), Safra (422), Banco do Nordeste (004),
 Cresol (133), Daycoval (707) e Unicred/Cecred; impressão de boleto (HTML/PDF,
 boleto híbrido com QR Pix); alvo `netstandard2.0`. Para gerar o boleto em si,
 use o [BoletoNetCore](https://github.com/BoletoNet/BoletoNetCore). O que está
@@ -37,8 +37,9 @@ planejado está em [Roadmap](#roadmap).
    manual do banco nesta revisão.
 3. Testado com o segmento T no layout FEBRABAN; o manual CNAB 240 do banco
    não pôde ser aberto nesta revisão.
-4. Os manuais CNAB 400 de Bradesco e Sicredi não puderam ser baixados nesta
-   revisão; os campos comuns batem com o BoletoNetCore (verificação cruzada).
+4. Os campos comuns de Bradesco e Sicredi foram comparados com BoletoNetCore.
+   O portal oficial do Sicredi também confirma o tipo e a escala de juros.
+   Consulte a [auditoria](docs/AUDIT-CODEX-2026-12.md) para a cobertura por fonte.
 5. O gerador produz o lote, mas não há manual de pagamentos do BTG citado.
 
 Não é um protótipo: sem stubs, sem `NotImplementedException` e sem testes
@@ -179,8 +180,9 @@ using (var leitor = CnabEncoding.AbrirLeitor("retorno240.ret"))
 }
 ```
 
-As linhas originais são preservadas, garantindo round-trip byte-exato
-(`EscreverLinhas(Ler(conteudo))` reproduz o arquivo).
+`EscreverLinhas` preserva o conteúdo e a ordem dos registros. Para reconstruir
+os bytes, use Latin-1, os delimitadores originais e a mesma opção de
+delimitador final. A leitura de arquivo descarta um BOM inicial.
 
 ## CLI `cnab`
 
@@ -235,6 +237,9 @@ O JSON de entrada segue [examples/titulos.json](examples/titulos.json):
 Campos ausentes ou inválidos produzem erro com código de saída 1; argumentos
 inválidos, código 2. Ainda não há um JSON Schema publicado.
 
+A CLI aceita JSON de até 64 MiB em `generate`. `validate`, `inspect` e
+`parse` aceitam até 999.999 registros com no máximo 400 posições cada.
+
 ## Testes
 
 - **Vetores oficiais** — exemplos resolvidos dos manuais (DV por banco,
@@ -259,7 +264,8 @@ inválidos, código 2. Ainda não há um JSON Schema publicado.
   linha de 400 posições já ocupa 824 bytes como string .NET). Antes desta
   versão, `Ler(string)` alocava cerca de 3,3 KB por linha. Um teste separado
   analisa 1.000.000 de registros CNAB 240 com o motor de registros, sem o
-  leitor de retorno (limite generoso de 60 s).
+  leitor de retorno. Defina `CNAB_VERIFICAR_TEMPO=1` para aplicar o limite de
+  60 s aos dois testes de desempenho.
 - **Hardening (marco 5)** — BOM UTF-8, CR solto, caminhos vazios/com acentos,
   `--output` inválido, banco não suportado, hora inválida, numérico com espaço,
   trailer ausente e 1.000 títulos; amostras de retorno cobrem todas as famílias
@@ -281,15 +287,13 @@ mede o motor de registros em 1.000.000 de registros de 240 posições, e
 
 Fora desta versão, em ordem de prioridade (nada disso está implementado):
 
-1. Retorno CNAB 400 do Banco do Brasil (manual CBR643), quando o manual
-   oficial puder ser conferido.
-2. CNAB 400 de Santander, Caixa e Sicoob.
-3. Conferir nos manuais o segmento T de retorno de Caixa e Sicoob e o retorno
+1. CNAB 400 de Santander, Caixa e Sicoob.
+2. Conferir nos manuais o segmento T de retorno de Sicoob e o retorno
    de pagamentos por banco.
-4. Bancos Banrisul, Safra, Banco do Nordeste, Cresol, Daycoval e
+3. Bancos Banrisul, Safra, Banco do Nordeste, Cresol, Daycoval e
    Unicred/Cecred.
-5. JSON Schema para a entrada de `cnab generate`, validado no CI.
-6. Impressão de boleto (HTML/PDF, QR Pix) — hoje, use o BoletoNetCore.
+4. JSON Schema para a entrada de `cnab generate`, validado no CI.
+5. Impressão de boleto (HTML/PDF, QR Pix) — hoje, use o BoletoNetCore.
 
 ## Licença
 

@@ -117,8 +117,8 @@ public static class GeradorEntrada
         var titulos = new List<Titulo>(entrada.Count);
         for (var i = 0; i < entrada.Count; i++)
         {
-            var atual = entrada[i];
             var prefixo = $"titulos[{i}]";
+            var atual = entrada[i] ?? throw new CliException($"Campo obrigatório ausente: {prefixo}.");
             var pagador = atual.Pagador ?? throw new CliException($"Campo obrigatório ausente: {prefixo}.pagador.");
             var endereco = pagador.Endereco;
             titulos.Add(new Titulo

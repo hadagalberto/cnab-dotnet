@@ -86,10 +86,7 @@ public static class LeitorRetorno400
         {
             ValidarTamanho(anterior, numeroAnterior);
             var tipo = TipoRegistro(anterior, numeroAnterior);
-            if (tipo is Codigos400.Detalhe or Codigos400.Mensagem)
-            {
-                yield return LerDetalhe(anterior, emissor, numeroAnterior);
-            }
+            yield return LerRegistroIntermediario(anterior, emissor, tipo, numeroAnterior);
 
             anterior = atual;
             numeroAnterior++;
@@ -97,7 +94,7 @@ public static class LeitorRetorno400
         }
 
         ValidarTamanho(anterior, numeroAnterior);
-        _ = LerTrailer(anterior, emissor);
+        _ = LerTrailer(anterior, emissor, numeroAnterior);
     }
 
     private static Retorno400 LerLinhas(IReadOnlyList<string> linhas, Banco? banco)
@@ -115,13 +112,10 @@ public static class LeitorRetorno400
         {
             var linha = linhas[i];
             var tipo = TipoRegistro(linha, i + 1);
-            if (tipo is Codigos400.Detalhe or Codigos400.Mensagem)
-            {
-                itens.Add(LerDetalhe(linha, emissor, i + 1));
-            }
+            itens.Add(LerRegistroIntermediario(linha, emissor, tipo, i + 1));
         }
 
-        var trailer = LerTrailer(linhas[^1], emissor);
+        var trailer = LerTrailer(linhas[^1], emissor, linhas.Count);
         return new Retorno400
         {
             Banco = emissor,
@@ -198,14 +192,33 @@ public static class LeitorRetorno400
                 "Tipo de registro não numérico", "Tipo de Registro", numeroLinha, 1, 1);
     }
 
-    private static CabecalhoRetorno400 LerCabecalho(string linha, Banco banco) => banco.Codigo switch
+    private static CabecalhoRetorno400 LerCabecalho(string linha, Banco banco)
     {
-        341 => CabecalhoItau(RegistroCnab<HeaderRetornoItau400>.Ler(linha, 1), linha),
-        237 => CabecalhoBradesco(RegistroCnab<HeaderRetornoBradesco400>.Ler(linha, 1), linha),
-        748 => CabecalhoSicredi(RegistroCnab<HeaderRetornoSicredi400>.Ler(linha, 1), linha),
-        77 => RegistrosInter400.LerCabecalho(linha),
-        _ => throw new ArgumentException($"Banco {banco} sem leitor de retorno CNAB 400.", nameof(banco)),
-    };
+        if (linha[0] != '0')
+        {
+            throw new CampoCnabException("Primeira linha não é header de arquivo (tipo 0).", "Tipo de Registro", 1, 1, 1);
+        }
+
+        if (linha[1] != '2')
+        {
+            throw new CampoCnabException("Esperado código 2 de retorno.", "Código Remessa/Retorno", 1, 2, 1);
+        }
+
+        if (!linha.AsSpan(76, 3).SequenceEqual(banco.Codigo.ToString("000", CultureInfo.InvariantCulture)))
+        {
+            throw new CampoCnabException($"Banco do header difere do esperado ({banco.Codigo:000}).", "Código do Banco", 1, 77, 3);
+        }
+
+        return banco.Codigo switch
+        {
+            341 => CabecalhoItau(RegistroCnab<HeaderRetornoItau400>.Ler(linha, 1), linha),
+            237 => CabecalhoBradesco(RegistroCnab<HeaderRetornoBradesco400>.Ler(linha, 1), linha),
+            748 => CabecalhoSicredi(RegistroCnab<HeaderRetornoSicredi400>.Ler(linha, 1), linha),
+            77 => RegistrosInter400.LerCabecalho(linha),
+            1 => RetornoBancoDoBrasil400.LerCabecalho(linha),
+            _ => throw new ArgumentException($"Banco {banco} sem leitor de retorno CNAB 400.", nameof(banco)),
+        };
+    }
 
     private static CabecalhoRetorno400 CabecalhoItau(HeaderRetornoItau400 h, string linha) => new()
     {
@@ -236,14 +249,18 @@ public static class LeitorRetorno400
         LinhaOriginal = linha,
     };
 
-    private static ItemRetorno400 LerDetalhe(string linha, Banco banco, int numeroLinha) => banco.Codigo switch
-    {
-        341 => ItemItau(RegistroCnab<DetalheRetornoItau400>.Ler(linha, numeroLinha), banco, linha),
-        237 => ItemBradesco(RegistroCnab<DetalheRetornoBradesco400>.Ler(linha, numeroLinha), banco, linha),
-        748 => ItemSicredi(RegistroCnab<DetalheRetornoSicredi400>.Ler(linha, numeroLinha), banco, linha),
-        77 => RegistrosInter400.LerDetalhe(linha, banco, numeroLinha),
-        _ => throw new ArgumentException($"Banco {banco} sem leitor de detalhe CNAB 400.", nameof(banco)),
-    };
+    private static ItemRetorno400 LerRegistroIntermediario(string linha, Banco banco, int tipo, int numeroLinha) =>
+        (banco.Codigo, tipo) switch
+        {
+            (341, 1) => ItemItau(RegistroCnab<DetalheRetornoItau400>.Ler(linha, numeroLinha), banco, linha),
+            (237, 1) => ItemBradesco(RegistroCnab<DetalheRetornoBradesco400>.Ler(linha, numeroLinha), banco, linha),
+            (748, 1) => ItemSicredi(RegistroCnab<DetalheRetornoSicredi400>.Ler(linha, numeroLinha), banco, linha),
+            (77, 1) => RegistrosInter400.LerDetalhe(linha, banco, numeroLinha),
+            (1, 7) => RetornoBancoDoBrasil400.LerDetalhe(linha, banco, numeroLinha),
+            (1, 2 or 3 or 5) or (341, 4 or 5) or (237, 3) => new ItemRetorno400 { LinhaOriginal = linha, TipoRegistro = tipo },
+            _ => throw new CampoCnabException($"Tipo de registro {tipo} não esperado no retorno do banco {banco.Codigo:000}.",
+                "Tipo de Registro", numeroLinha, 1, 1),
+        };
 
     private static ItemRetorno400 ItemItau(DetalheRetornoItau400 d, Banco banco, string linha) => new()
     {
@@ -319,20 +336,21 @@ public static class LeitorRetorno400
         },
     };
 
-    private static TrailerRetorno400 LerTrailer(string linha, Banco banco)
+    private static TrailerRetorno400 LerTrailer(string linha, Banco banco, int numeroLinha)
     {
-        var tipo = TipoRegistro(linha, 0);
+        var tipo = TipoRegistro(linha, numeroLinha);
         if (tipo != Codigos400.TrailerArquivo)
         {
-            throw new CampoCnabException("Última linha não é trailer de arquivo (tipo 9).", "Tipo de Registro", null, 1, 1);
+            throw new CampoCnabException("Última linha não é trailer de arquivo (tipo 9).", "Tipo de Registro", numeroLinha, 1, 1);
         }
 
         return banco.Codigo switch
         {
-            341 => TrailerItau(RegistroCnab<TrailerRetornoItau400>.Ler(linha), linha),
-            237 => TrailerBradesco(RegistroCnab<TrailerRetornoBradesco400>.Ler(linha), linha),
-            748 => TrailerSicredi(RegistroCnab<TrailerRetornoSicredi400>.Ler(linha), linha),
+            341 => TrailerItau(RegistroCnab<TrailerRetornoItau400>.Ler(linha, numeroLinha), linha),
+            237 => TrailerBradesco(RegistroCnab<TrailerRetornoBradesco400>.Ler(linha, numeroLinha), linha),
+            748 => TrailerSicredi(RegistroCnab<TrailerRetornoSicredi400>.Ler(linha, numeroLinha), linha),
             77 => RegistrosInter400.LerTrailer(linha),
+            1 => RetornoBancoDoBrasil400.LerTrailer(linha, numeroLinha),
             _ => throw new ArgumentException($"Banco {banco} sem leitor de trailer CNAB 400.", nameof(banco)),
         };
     }

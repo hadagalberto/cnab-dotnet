@@ -436,12 +436,12 @@ teste que prove o layout do banco.
 
 | ID | Documento | Versão | URL | Uso |
 | --- | --- | --- | --- | --- |
-| BB4 | Banco do Brasil, *Soluções em Recebimentos — Cobrança BB — Layout de Arquivo Remessa CNAB400 — Convênios com numeração acima de 1.000.000* (Doc2627 CBR641 Pos7) | março/2018 | https://www.bb.com.br/docs/portal/pub/Doc2627CBR641Pos7.pdf (PDF obtido nesta URL em 2026-12-03) | Registros 0, 7, 5 (multa, serviço 99) e 9; notas 02, 04, 06, 07, 09, 12, 13, 15-17, 24, 25 |
-
-O manual de **retorno** CNAB 400 do BB (CBR643) não foi conferido — em
-2026-12-03, https://www.bb.com.br/docs/portal/pub/Doc2628CBR643Pos7.pdf
-respondeu 404 e a cópia no TDN TOTVS, 403 — e o retorno BB 400 não foi
-implementado.
+| BB4 | Banco do Brasil, *Soluções em Recebimentos — Cobrança BB — Layout de Arquivo Remessa CNAB400 — Convênios com numeração acima de 1.000.000* (Doc2627 CBR641 Pos7) | março/2018 e revisão publicada | [Manual CBR641](https://www.bb.com.br/docs/pub/emp/empl/dwn/Doc2627CBR641Pos7.pdf) | Registros 0, 7, 5 (multa, serviço 99) e 9. |
+| BB5 | Banco do Brasil, *Layout de Arquivo Retorno CNAB400/CBR643, convênios de 7 posições* | novembro/2026 | [Manual CBR643](https://www.bb.com.br/docs/pub/emp/empl/dwn/Doc2628CBR643Pos7.pdf) | Header, tipo 7, trailer, comandos na nota 07, recusa na nota 05 e sinal do lançamento na nota 11. Os tipos auxiliares 2, 3 e 5 são preservados como linhas. |
+| C3 | CAIXA, *Leiaute CNAB 240 Cobrança Bancária SIGCB* | 67.118 v031 | [Manual SIGCB, pp. 40–42](https://www.caixa.gov.br/Downloads/cobranca-caixa/Manual_de_Leiaute_de_Arquivo_Eletronico_CNAB_240.pdf#page=40) | Segmento T desloca o nosso número, carteira, vencimento, valor e tarifa. Segmento U usa as posições FEBRABAN para os valores e as datas de ocorrência e crédito. |
+| S5 | Sicredi, *CNAB 400 — Cobrança Sicredi* | portal oficial, seção 8.2 | [Manual Sicredi no portal](https://developers.sicredi.com.br/public/docs/getting-started-cnabs-400-billing) | Juros A/B/C na posição 19 e valor ou taxa em 161–173. |
+| S6 | Santander, *Pagamento a Fornecedores — Layout CNAB 240* | V11.7, julho/2026 | [Manual Santander de pagamentos](https://cms.santander.com.br/sites/WPS/documentos/arq-layout-pagamento-fornecedores-set24/26-05-25_132828_pagamento-fornecedores-layout-cnab-240.pdf#page=4) | Pix 45 (A/B) e 47 (J/J-52 Pix), notas G002/G032/G035/G036/G041. |
+| PIX | Banco Central, *Manual de Padrões para Iniciação do Pix* e *API do DICT* | seção 2 e API 2.13 | [BR Code](https://www.bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/II_ManualdePadroesparaIniciacaodoPix.pdf), [API DICT](https://www.bcb.gov.br/content/estabilidadefinanceira/pix/API-DICT.html) | TLV, CRC, URL e chave estática no BR Code. Formatos de telefone e e-mail do DICT. |
 
 ### CNAB 240 cobrança — remessa
 
@@ -467,7 +467,8 @@ das linhas e trailers).
 | 033 | `Cnab240RetornoSantanderTests.SegmentoT_LayoutSantander_LidoNasPosicoesDoManual` |
 | 341 | `Cnab240RetornoItauTests.SegmentoTU_LayoutItau_LidoNasPosicoesDoManual` |
 | 237, 748, 208 | `Cnab240RetornoBancosAdicionaisTests.Retorno_ParseiaOcorrenciasValoresEDataDeTodosOsBancos` (segmento T FEBRABAN; manual do banco não aberto) |
-| 104, 756 | não verificado (item 4 do plano, PARTIAL) |
+| 104 | `Cnab240RetornoCaixaTests.RetornoCaixa_SegmentosTUUsamPosicoesSigcb` (C3) |
+| 756 | segmento T específico ainda sem conferência no manual |
 
 ### CNAB 240 pagamento — remessa
 
@@ -475,7 +476,8 @@ das linhas e trailers).
 | --- | --- |
 | 001 | `Cnab240RemessaTests.PagamentoTed_GeraSegmentosAEBComNSRSequencial`, `Cnab240RemessaTests.TrailerDePagamento_SomaValoresEQuantidadeDeRegistros` |
 | 077 | `GoldenFilesMilestone3Tests.Remessa240InterPagamento_ByteExata`, `Cnab240BancosAdicionaisTests.RemessaInterPagamento_UsaVersao107AgenciaUnicaEOperacaoC` |
-| 033, 104, 237, 341, 748, 756 | `PropriedadesTodosLayoutsTests.Remessa240Pagamento_TrailerDoLote_SomaTodosOsValores` (estrutura e totais; fontes S2, C2, B3, I1, S3, CO1) |
+| 033 | `PropriedadesTodosLayoutsTests.Remessa240Pagamento_TrailerDoLote_SomaTodosOsValores`, `PagamentosAuditTests` (Pix por chave e QR, S6) |
+| 104, 237, 341, 748, 756 | `PropriedadesTodosLayoutsTests.Remessa240Pagamento_TrailerDoLote_SomaTodosOsValores` (estrutura e totais; fontes C2, B3, I1, S3, CO1) |
 
 ### CNAB 240 pagamento — retorno
 
@@ -488,10 +490,10 @@ das linhas e trailers).
 
 | Banco | Testes |
 | --- | --- |
-| 001 | `Cnab400BancoDoBrasilTests.BancoDoBrasil_Convenio7_CamposDoManual`, `BancoDoBrasil_DescontoEAbatimento_Notas11E31` e os demais testes da classe (BB4), `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(BancoDoBrasil400)` |
+| 001 | `Cnab400BancoDoBrasilTests.BancoDoBrasil_Convenio7_RemessaByteExata`, `BancoDoBrasil_Convenio7_CamposDoManual` e os demais testes da classe (BB4), `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(BancoDoBrasil400)` |
 | 341 | `Cnab400RemessaTests.RemessaItau_UsaAgencia4Conta5Carteira3ENossoNumero8`, `Cnab400BancoDoBrasilTests.Itau_EspecieDaNota10` |
 | 237 | `Cnab400RemessaTests.RemessaBradesco_UsaCarteira3Agencia5Conta7ENossoNumeroComDV`, `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(Bradesco400)` |
-| 748 | `Cnab400RemessaTests.RemessaSicredi_UsaLiteralSicrediDataAnsiENossoNumero9`, `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(Sicredi400)` |
+| 748 | `Cnab400RemessaTests.RemessaSicredi_UsaLiteralSicrediDataAnsiENossoNumero9`, `JurosMultaDescontoTests.Sicredi400_PreservaBaseEValorDosJuros` (S5), `VerificacaoCruzadaTests.Remessa400_CamposComunsIguaisABoletoNetCore(Sicredi400)` |
 | 077 | `Cnab400RemessaTests.RemessaInter_UsaCarteira112Agencia00001ELiteralINTER`, `Cnab400RemessaTests.Inter_JurosUsaCodigoDoManual` |
 
 ### CNAB 400 — retorno
@@ -502,7 +504,7 @@ das linhas e trailers).
 | 237 | `Cnab400RetornoTests.RetornoBradesco_ParseiaMotivos319EDataCredito296` |
 | 748 | `Cnab400RetornoTests.RetornoSicredi_ParseiaLiquidacaoPixMotivoEDataAnsi` |
 | 077 | `Cnab400RetornoTests.RetornoInter_ParseiaOcorrencia90ValorPago160EDataCredito173` |
-| 001 | não implementado (manual CBR643 não conferido) |
+| 001 | `Cnab400RetornoBancoDoBrasilTests` (BB5, convênios de 7 posições) |
 
 ## Juros, multa e desconto (2026-12-03)
 

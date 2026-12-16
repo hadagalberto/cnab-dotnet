@@ -11,9 +11,9 @@ Every "yes" has at least one test, listed per cell in
 
 | Bank | Code | 240 collection remessa | 240 collection retorno | 240 payment remessa | 240 payment retorno | 400 remessa | 400 retorno |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Banco do Brasil | 001 | yes | yes | yes | yes¹ | yes (7-digit convênio) | **no** |
+| Banco do Brasil | 001 | yes | yes | yes | yes¹ | yes (7-digit convênio) | yes (CBR643, 7-digit convênio) |
 | Santander | 033 | yes | yes (H7815) | yes | not verified¹ | **no** | **no** |
-| Caixa Econômica Federal | 104 | yes | not verified² | yes | not verified¹ | **no** | **no** |
+| Caixa Econômica Federal | 104 | yes | yes (SIGCB) | yes | not verified¹ | **no** | **no** |
 | Bradesco | 237 | yes | yes³ | yes | not verified¹ | yes⁴ | yes⁴ |
 | Itaú | 341 | yes | yes | yes | not verified¹ | yes | yes |
 | Sicredi | 748 | yes | yes³ | yes | not verified¹ | yes⁴ | yes⁴ |
@@ -21,8 +21,8 @@ Every "yes" has at least one test, listed per cell in
 | Banco Inter | 077 | **no** | **no** | yes | yes¹ (occurrences) | yes | yes |
 | BTG Pactual | 208 | yes | yes³ | not verified⁵ | not verified¹ | **no** | **no** |
 
-**Not supported:** CNAB 400 for Santander, Caixa and Sicoob; the Banco do
-Brasil CNAB 400 retorno; the banks Banrisul (041), Safra (422), Banco do
+**Not supported:** CNAB 400 for Santander, Caixa and Sicoob. Banks outside
+the matrix include Banrisul (041), Safra (422), Banco do
 Nordeste (004), Cresol (133), Daycoval (707) and Unicred/Cecred; boleto
 rendering (HTML/PDF, hybrid boleto with a Pix QR code); a `netstandard2.0`
 target. To render the boleto itself, use
@@ -37,8 +37,9 @@ in the [Roadmap](#roadmap).
    against the bank's manual in this review.
 3. Tested with segment T in the FEBRABAN layout; the bank's CNAB 240 manual
    could not be opened in this review.
-4. The Bradesco and Sicredi CNAB 400 manuals could not be downloaded in this
-   review; the common fields match BoletoNetCore (cross-check).
+4. Common Bradesco and Sicredi fields were cross-checked with BoletoNetCore.
+   The official Sicredi portal also confirms the interest type and scale.
+   See the [audit](docs/AUDIT-CODEX-2026-12.md) for source coverage.
 5. The generator writes the lote, but no BTG payments manual is cited.
 
 This is not a toy project: no stubs, no `NotImplementedException`, no skipped
@@ -178,8 +179,9 @@ using (var leitor = CnabEncoding.AbrirLeitor("retorno240.ret"))
 }
 ```
 
-Original lines are preserved, so `EscreverLinhas(Ler(conteudo))` reproduces
-the file byte for byte.
+`EscreverLinhas` preserves the contents and order of the original records.
+To reproduce the bytes, use Latin-1 and the original line endings, including
+the presence or absence of a final delimiter. The file reader drops an initial BOM.
 
 ## `cnab` CLI
 
@@ -234,6 +236,9 @@ The input JSON follows [examples/titulos.json](examples/titulos.json):
 Missing or invalid fields exit with code 1; invalid arguments exit with
 code 2. No JSON Schema is published yet.
 
+`generate` accepts JSON up to 64 MiB. `validate`, `inspect` and `parse`
+accept up to 999,999 records with a maximum of 400 positions each.
+
 ## Tests
 
 - **Official vectors** — solved manual examples (per-bank check digits,
@@ -258,7 +263,8 @@ code 2. No JSON Schema is published yet.
   line alone is 824 bytes as a .NET string). Before this version,
   `Ler(string)` allocated about 3.3 KB per line. A separate test parses
   1,000,000 CNAB 240 records with the record engine only, not the retorno
-  reader (generous 60-second bound).
+  reader. Set `CNAB_VERIFICAR_TEMPO=1` to enforce the 60-second bound on both
+  performance tests.
 - **Hardening (milestone 5)** — UTF-8 BOM, lone CR, empty/accented paths,
   invalid `--output`, unsupported bank, invalid time, spaces inside numeric
   fields, missing trailer and 1,000 titles; retorno samples cover every
@@ -280,15 +286,13 @@ reader on 999,999 lines (measured: 1.06 s and 1.86 GB allocated in total).
 
 Not in this version, in priority order (none of this is implemented):
 
-1. Banco do Brasil CNAB 400 retorno (manual CBR643), once the official manual
-   can be checked.
-2. CNAB 400 for Santander, Caixa and Sicoob.
-3. Check the Caixa and Sicoob retorno segment T, and the per-bank payment
+1. CNAB 400 for Santander, Caixa and Sicoob.
+2. Check the Sicoob retorno segment T and per-bank payment
    retorno, against their manuals.
-4. The banks Banrisul, Safra, Banco do Nordeste, Cresol, Daycoval and
+3. The banks Banrisul, Safra, Banco do Nordeste, Cresol, Daycoval and
    Unicred/Cecred.
-5. A JSON Schema for `cnab generate` input, validated in CI.
-6. Boleto rendering (HTML/PDF, Pix QR) — use BoletoNetCore for now.
+4. A JSON Schema for `cnab generate` input, validated in CI.
+5. Boleto rendering (HTML/PDF, Pix QR) — use BoletoNetCore for now.
 
 ## License
 

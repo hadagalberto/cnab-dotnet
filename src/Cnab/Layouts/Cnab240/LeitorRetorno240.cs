@@ -215,6 +215,9 @@ public static class LeitorRetorno240
         private PerfilBanco240? _perfil;
         private bool _h7815;
         private LoteRetorno240? _loteAtual;
+        private int _linhaInicioLote;
+        private bool _haPrincipalPendente;
+        private int _ultimoPagamento = -1;
         private TrailerArquivo240? _trailer;
         private string? _linhaTrailer;
 
@@ -229,34 +232,47 @@ public static class LeitorRetorno240
                 return;
             }
 
+            if (_trailer is not null)
+            {
+                throw new CampoCnabException("Registro após o trailer de arquivo.", "Tipo de Registro", numeroLinha, 8, 1);
+            }
+
             var tipo = Tipo(linha, numeroLinha);
+            if (!linha.AsSpan(0, 3).SequenceEqual(_linhaHeader.AsSpan(0, 3)))
+            {
+                throw new CampoCnabException("Banco difere do header de arquivo.", "Código do Banco", numeroLinha, 1, 3);
+            }
+
             switch (tipo)
             {
                 case Codigos240.HeaderLote:
-                    LiberarTodos();
+                    ExigirLoteFechado(numeroLinha);
                     _loteAtual = NovoLote(linha, numeroLinha, _perfil!, _h7815) with { LinhaHeader = linha };
-                    _lotes.Add(_loteAtual);
+                    _linhaInicioLote = numeroLinha;
+                    _ultimoPagamento = -1;
+                    _haPrincipalPendente = false;
                     break;
                 case Codigos240.Detalhe:
-                    if (_loteAtual is null)
-                    {
-                        throw new CampoCnabException("Detalhe fora de lote.", null, numeroLinha);
-                    }
-
-                    AdicionarDetalhe(_loteAtual, linha, numeroLinha, _emissor!, _h7815);
-                    LiberarProntos();
+                    ConferirLote(linha, numeroLinha);
+                    AdicionarDetalhe(_loteAtual!, linha, numeroLinha, _emissor!, _h7815, _ultimoPagamento);
+                    AtualizarItensPendentes();
                     break;
                 case Codigos240.TrailerLote:
-                    if (_loteAtual is null)
+                    ConferirLote(linha, numeroLinha);
+                    FecharLote(_loteAtual!, linha, numeroLinha);
+                    if (manterItens)
                     {
-                        throw new CampoCnabException("Trailer de lote fora de lote.", null, numeroLinha);
+                        _lotes.Add(_loteAtual! with { LinhaTrailer = linha });
+                    }
+                    else
+                    {
+                        LiberarTodos();
                     }
 
-                    FecharLote(_loteAtual, linha, numeroLinha);
-                    _lotes[^1] = _loteAtual with { LinhaTrailer = linha };
-                    LiberarTodos();
+                    _loteAtual = null;
                     break;
                 case Codigos240.TrailerArquivo:
+                    ExigirLoteFechado(numeroLinha);
                     _trailer = RegistroCnab<TrailerArquivo240>.Ler(linha, numeroLinha);
                     _linhaTrailer = linha;
                     break;
@@ -278,7 +294,6 @@ public static class LeitorRetorno240
                 throw new CampoCnabException("Arquivo retorno sem trailer de arquivo (tipo 9).");
             }
 
-            LiberarTodos();
             return new Retorno240
             {
                 Banco = _emissor!,
@@ -304,6 +319,11 @@ public static class LeitorRetorno240
                     "Primeira linha não é header de arquivo (tipo 0).", "Tipo de Registro", 1, 8, 1);
             }
 
+            if (header.CodigoRemessaRetorno != Codigos240.Retorno)
+            {
+                throw new CampoCnabException("Esperado código 2 de retorno.", "Código Remessa/Retorno", 1, 143, 1);
+            }
+
             var emissor = bancoEsperado ?? Bancos.Obter(header.Banco);
             if (header.Banco != emissor.Codigo)
             {
@@ -318,35 +338,60 @@ public static class LeitorRetorno240
             _perfil = PerfilBanco240.Obter(emissor);
         }
 
+        private void ExigirLoteFechado(int numeroLinha)
+        {
+            if (_loteAtual is not null)
+            {
+                throw new CampoCnabException("Lote anterior sem trailer de lote.", "Tipo de Registro", numeroLinha, 8, 1);
+            }
+        }
+
+        private void ConferirLote(string linha, int numeroLinha)
+        {
+            if (_loteAtual is null || !linha.AsSpan(3, 4).SequenceEqual(_loteAtual.LinhaHeader.AsSpan(3, 4)))
+            {
+                throw new CampoCnabException("Registro fora do seu lote.", "Lote de Serviço", numeroLinha, 4, 4);
+            }
+
+            var registrosPermitidos = linha[7] == '3' ? 99_999 : 100_000;
+            if (numeroLinha - _linhaInicioLote > registrosPermitidos)
+            {
+                throw new CampoCnabException("Lote excede 99.999 registros de detalhe (G038).", "Lote de Serviço", numeroLinha, 4, 4);
+            }
+        }
+
         // Um item só pode mudar enquanto for o último item principal do lote
         // (o U completa o T; o Z completa o último pagamento). Tudo antes do
         // último item principal está pronto.
-        private void LiberarProntos()
+        private void AtualizarItensPendentes()
         {
-            if (manterItens || _loteAtual is null)
+            var itens = (List<ItemRetorno240>)_loteAtual!.Itens;
+            var ultimo = itens[^1];
+            if (ultimo.Pagamento is not null)
+            {
+                _ultimoPagamento = itens.Count - 1;
+            }
+
+            if (manterItens)
             {
                 return;
             }
 
-            var itens = _loteAtual.Itens;
-            var ultimoPrincipal = -1;
-            for (var i = itens.Count - 1; i >= 0; i--)
+            if (ultimo.Titulo is not null || ultimo.Pagamento is not null)
             {
-                if (itens[i].Titulo is not null || itens[i].Pagamento is not null)
+                var quantidade = itens.Count - 1;
+                for (var i = 0; i < quantidade; i++)
                 {
-                    ultimoPrincipal = i;
-                    break;
+                    Prontos.Enqueue(itens[i]);
                 }
-            }
 
-            for (var i = 0; i < ultimoPrincipal; i++)
-            {
-                Prontos.Enqueue(itens[i]);
+                itens.RemoveRange(0, quantidade);
+                _haPrincipalPendente = true;
+                _ultimoPagamento = ultimo.Pagamento is null ? -1 : 0;
             }
-
-            for (var i = 0; i < ultimoPrincipal; i++)
+            else if (!_haPrincipalPendente)
             {
-                itens.RemoveAt(0);
+                LiberarTodos();
             }
         }
 
@@ -372,7 +417,7 @@ public static class LeitorRetorno240
     /// posição 17 é o tipo de inscrição (1/2) após 8 brancos (9-16); no
     /// FEBRABAN, 9-17 são brancos e o tipo de inscrição está na posição 18.
     /// </summary>
-    private static bool EhSantanderH7815(string header) =>
+    internal static bool EhSantanderH7815(string header) =>
         header.Length == Codigos240.TamanhoRegistro
             && header.StartsWith("033", StringComparison.Ordinal)
             && header[16] is '1' or '2'
@@ -442,6 +487,32 @@ public static class LeitorRetorno240
         NomePagador = t.NomePagador,
         ValorTarifa = t.ValorTarifa,
         MotivoOcorrencia = t.Erros,
+    };
+
+    private static SegmentoT240 ProjetarSegmentoT(SegmentoTCaixa240 t) => new()
+    {
+        NossoNumero = t.ModalidadeSinco == 9 ? "9" + t.NossoNumero : t.NossoNumero,
+        Conta = long.TryParse(t.CodigoBeneficiario, NumberStyles.None, CultureInfo.InvariantCulture, out var conta) ? conta : 0,
+        NumeroInscricaoPagador = t.NumeroInscricaoPagador,
+        Banco = t.Banco,
+        Lote = t.Lote,
+        TipoRegistro = t.TipoRegistro,
+        Sequencial = t.Sequencial,
+        Segmento = t.Segmento,
+        CodigoMovimento = t.CodigoMovimento,
+        Carteira = t.Carteira,
+        NumeroDocumento = t.NumeroDocumento,
+        DataVencimento = t.DataVencimento,
+        Valor = t.Valor,
+        BancoCobrador = t.BancoCobrador,
+        AgenciaCobradora = t.AgenciaCobradora,
+        DvAgenciaCobradora = t.DvAgenciaCobradora,
+        IdentificacaoTituloEmpresa = t.IdentificacaoTituloEmpresa,
+        CodigoMoeda = t.CodigoMoeda,
+        TipoInscricaoPagador = t.TipoInscricaoPagador,
+        NomePagador = t.NomePagador,
+        ValorTarifa = t.ValorTarifa,
+        MotivoOcorrencia = t.MotivoOcorrencia,
     };
 
     private static SegmentoT240 ProjetarSegmentoT(SegmentoTSantander240 t) => new()
@@ -563,7 +634,7 @@ public static class LeitorRetorno240
     }
 
     private static void AdicionarDetalhe(
-        LoteRetorno240 lote, string linha, int numeroLinha, Banco banco, bool h7815)
+        LoteRetorno240 lote, string linha, int numeroLinha, Banco banco, bool h7815, int ultimoPagamento)
     {
         var segmento = linha.Substring(13, 1);
         if (segmento == Codigos240.SegmentoT.ToString())
@@ -574,6 +645,7 @@ public static class LeitorRetorno240
                 : null;
             var titulo = santander is not null ? ProjetarSegmentoT(santander)
                 : itau is not null ? ProjetarSegmentoT(itau)
+                : banco.Codigo == 104 ? ProjetarSegmentoT(RegistroCnab<SegmentoTCaixa240>.Ler(linha, numeroLinha))
                 : RegistroCnab<SegmentoT240>.Ler(linha, numeroLinha);
             var codigo = titulo.CodigoMovimento.ToString("00", CultureInfo.InvariantCulture);
             lote.Itens.Add(new ItemRetorno240(linha)
@@ -613,13 +685,14 @@ public static class LeitorRetorno240
             return;
         }
 
-        var ocorrencias = InterpretarOcorrenciasPagamento(linha, banco, lote.HeaderPagamento is not null);
+        var pixJ52 = lote.HeaderPagamento?.FormaLancamento == 47 && segmento == "J" && linha.AsSpan(17, 2).SequenceEqual("52");
+        var ocorrencias = pixJ52 ? [] : InterpretarOcorrenciasPagamento(linha, banco, lote.HeaderPagamento is not null);
         PagamentoRetorno240? pagamento = null;
         if (lote.HeaderPagamento is not null)
         {
             if (segmento == "Z")
             {
-                AnexarAutenticacao(lote, RegistroCnab<SegmentoZ240>.Ler(linha, numeroLinha));
+                AnexarAutenticacao(lote, ultimoPagamento, RegistroCnab<SegmentoZ240>.Ler(linha, numeroLinha));
             }
             else
             {
@@ -708,30 +781,25 @@ public static class LeitorRetorno240
 
     // O segmento Z é "único por pagamento" e vem depois dos segmentos do
     // pagamento a que se refere (A/B, J/J-52 ou O).
-    private static void AnexarAutenticacao(LoteRetorno240 lote, SegmentoZ240 z)
+    private static void AnexarAutenticacao(LoteRetorno240 lote, int indicePagamento, SegmentoZ240 z)
     {
-        for (var i = lote.Itens.Count - 1; i >= 0; i--)
+        if (indicePagamento < 0)
         {
-            var item = lote.Itens[i];
-            if (item.Pagamento is null)
-            {
-                continue;
-            }
-
-            if (item.Pagamento.SegmentoZ is null)
-            {
-                lote.Itens[i] = item with
-                {
-                    Pagamento = item.Pagamento with
-                    {
-                        Autenticacao = z.AutenticacaoBancaria,
-                        AutenticacaoLegislacao = z.AutenticacaoLegislacao,
-                        SegmentoZ = z,
-                    },
-                };
-            }
-
             return;
+        }
+
+        var item = lote.Itens[indicePagamento];
+        if (item.Pagamento is { SegmentoZ: null } pagamento)
+        {
+            lote.Itens[indicePagamento] = item with
+            {
+                Pagamento = pagamento with
+                {
+                    Autenticacao = z.AutenticacaoBancaria,
+                    AutenticacaoLegislacao = z.AutenticacaoLegislacao,
+                    SegmentoZ = z,
+                },
+            };
         }
     }
 

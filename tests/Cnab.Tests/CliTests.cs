@@ -203,7 +203,9 @@ public sealed class CliTests : IDisposable
         var resultado = Cli.Executar(["inspect", caminho]);
 
         Assert.Equal(0, resultado.CodigoSaida);
-        Assert.Contains("SegmentoT240", resultado.Texto, StringComparison.Ordinal);
+        // Itaú Cobrança 240 (jan/2017), segmento T: posição 41–48 do nosso número.
+        Assert.Contains("SegmentoTItau240", resultado.Texto, StringComparison.Ordinal);
+        Assert.Contains("041-048", resultado.Texto, StringComparison.Ordinal);
         Assert.Contains("SegmentoU240", resultado.Texto, StringComparison.Ordinal);
         Assert.Contains("016-017", resultado.Texto, StringComparison.Ordinal);
     }

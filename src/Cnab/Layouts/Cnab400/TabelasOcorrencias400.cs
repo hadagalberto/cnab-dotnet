@@ -17,6 +17,7 @@ public static class TabelasOcorrencias400
 
     private static readonly Dictionary<int, IReadOnlyDictionary<string, OcorrenciaRetorno>> PorBanco = new()
     {
+        [1] = RetornoBancoDoBrasil400.Ocorrencias,
         [237] = BradescoOcorrencias(),
         [341] = ItauOcorrencias(),
         [748] = SicrediOcorrencias(),
@@ -25,6 +26,7 @@ public static class TabelasOcorrencias400
 
     private static readonly Dictionary<int, IReadOnlyDictionary<string, string>> MotivosPorBanco = new()
     {
+        [1] = RetornoBancoDoBrasil400.Motivos,
         [237] = BradescoMotivos(),
         [341] = ItauMotivos(),
         [748] = SicrediMotivos(),
@@ -44,7 +46,7 @@ public static class TabelasOcorrencias400
             return especifica;
         }
 
-        if (OcorrenciasBase.TryGetValue(chave, out var comum))
+        if (banco.Codigo != 1 && OcorrenciasBase.TryGetValue(chave, out var comum))
         {
             return comum;
         }
@@ -65,7 +67,7 @@ public static class TabelasOcorrencias400
             return especifica;
         }
 
-        if (MotivosBase.TryGetValue(chave, out var comum))
+        if (banco.Codigo != 1 && MotivosBase.TryGetValue(chave, out var comum))
         {
             return comum;
         }

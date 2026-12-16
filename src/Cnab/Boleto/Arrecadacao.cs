@@ -45,8 +45,7 @@ public static class Arrecadacao
     /// <exception cref="ArgumentException">Formato ou DV inválido.</exception>
     public static string Normalizar(string codigo)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(codigo);
-        var digitos = new string([.. codigo.Where(char.IsAsciiDigit)]);
+        var digitos = LinhaDigitavel.ExtrairDigitos(codigo);
         var barras = digitos.Length switch
         {
             TamanhoBarras => digitos,

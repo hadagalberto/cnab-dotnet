@@ -213,7 +213,11 @@ internal sealed class LayoutCompilado
             [
                 valor, linhaParam, inicio, tamanho, Expression.Constant(attr.Decimais), nome,
             ],
-            TipoCampo.DataDdMmAa or TipoCampo.DataDdMmAaaa =>
+            TipoCampo.DataDdMmAa =>
+            [
+                valor, linhaParam, inicio, nome,
+            ],
+            TipoCampo.DataDdMmAaaa =>
             [
                 valor, linhaParam, inicio,
             ],
@@ -405,18 +409,21 @@ internal sealed class LayoutCompilado
                     tamanho);
             }
 
-            var escala = Pow10(decimais);
-            var escalado = decimal.Truncate(arredondado * escala);
-            var digitos = escalado.ToString("0", CultureInfo.InvariantCulture);
+            var digitos = DigitosDecimais(arredondado, decimais);
             EscreverDigitos(digitos, linha, inicio, tamanho, nome);
         }
 
-        private static void EscreverData6(DateOnly? valor, char[] linha, int inicio)
+        private static void EscreverData6(DateOnly? valor, char[] linha, int inicio, string nome)
         {
             if (valor is null)
             {
                 Zerar(linha, inicio, 6);
                 return;
+            }
+
+            if (valor.Value.Year is < 2000 or > 2099)
+            {
+                throw new CampoCnabException("DDMMAA representa somente anos de 2000 a 2099.", nome, null, inicio + 1, 6);
             }
 
             valor.Value.ToString("ddMMyy", CultureInfo.InvariantCulture).CopyTo(0, linha, inicio, 6);
@@ -457,17 +464,6 @@ internal sealed class LayoutCompilado
             }
         }
 
-        private static decimal Pow10(int expoente)
-        {
-            var resultado = decimal.One;
-            for (var i = 0; i < expoente; i++)
-            {
-                resultado *= 10m;
-            }
-
-            return resultado;
-        }
-
         private static void Zerar(char[] linha, int inicio, int tamanho)
         {
             for (var i = inicio; i < inicio + tamanho; i++)
@@ -476,6 +472,10 @@ internal sealed class LayoutCompilado
             }
         }
     }
+
+    private static string DigitosDecimais(decimal valor, int decimais) =>
+        valor.ToString($"F{decimais}", CultureInfo.InvariantCulture)
+            .Replace(".", string.Empty, StringComparison.Ordinal).TrimStart('0');
 
     // ----------------------------------------------------------------- leitura
 
@@ -745,6 +745,11 @@ internal sealed class LayoutCompilado
             string nome,
             int? numeroLinha)
         {
+            if (tamanho > 18)
+            {
+                return LerDecimalLargo(linha, inicio, tamanho, decimais, nome, numeroLinha);
+            }
+
             var escalado = ConverterDigitos(linha, inicio, tamanho, nome, numeroLinha);
             var escala = decimal.One;
             for (var i = 0; i < decimais; i++)
@@ -753,6 +758,37 @@ internal sealed class LayoutCompilado
             }
 
             return escalado * escala;
+        }
+
+        private static decimal LerDecimalLargo(
+            string linha, int inicio, int tamanho, int decimais, string nome, int? numeroLinha)
+        {
+            if (TodoZeroOuBranco(linha, inicio, tamanho))
+            {
+                return 0m;
+            }
+
+            var digitos = linha.AsSpan(inicio, tamanho).TrimStart('0');
+            if (digitos.Length > 29 + decimais || digitos.IndexOfAnyExceptInRange('0', '9') != -1)
+            {
+                throw new CampoCnabException("Campo numérico inválido ou fora da faixa do tipo decimal", nome, numeroLinha, inicio + 1, tamanho);
+            }
+
+            // Recoloca a vírgula implícita antes de converter. TryParse pode
+            // arredondar um valor que excede a precisão de decimal.
+            var texto = digitos.ToString().PadLeft(decimais + 1, '0');
+            if (decimais != 0)
+            {
+                texto = texto.Insert(texto.Length - decimais, ".");
+            }
+
+            if (!decimal.TryParse(texto, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var valor)
+                || !digitos.SequenceEqual(DigitosDecimais(valor, decimais)))
+            {
+                throw new CampoCnabException("Valor fora da faixa ou precisão do tipo decimal", nome, numeroLinha, inicio + 1, tamanho);
+            }
+
+            return valor;
         }
 
         private static DateOnly? LerData6Anulavel(string linha, int inicio, string nome, int? numeroLinha)
@@ -855,7 +891,13 @@ internal sealed class LayoutCompilado
                         tamanho);
                 }
 
-                valor = (valor * 10) + (c - '0');
+                var digito = c - '0';
+                if (valor > (long.MaxValue - digito) / 10)
+                {
+                    throw new CampoCnabException("Valor fora da faixa do tipo long", nome, numeroLinha, inicio + 1, tamanho);
+                }
+
+                valor = (valor * 10) + digito;
             }
 
             return valor;

@@ -3,7 +3,6 @@ namespace Cnab.Tests;
 using System.Globalization;
 using Cnab.Layouts.Cnab240;
 using Cnab.Modelo;
-using FsCheck;
 using FsCheck.Fluent;
 using Xunit;
 
@@ -52,6 +51,6 @@ public class CalculadoraDeTotaisTests
 
             return (calculado == contadas && noTrailer == contadas)
                 .Label($"banco {caso.codigo}: helper {calculado}, trailer {noTrailer}, linhas {contadas}");
-        }).QuickCheckThrowOnFailure();
+        }).VerificarComSementeFixa();
     }
 }

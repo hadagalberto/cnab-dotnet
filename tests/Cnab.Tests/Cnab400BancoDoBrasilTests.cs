@@ -1,5 +1,6 @@
 namespace Cnab.Tests;
 
+using System.Text;
 using Cnab.Layouts.Cnab400;
 using Cnab.Modelo;
 using Xunit;
@@ -14,6 +15,16 @@ using Xunit;
 /// </summary>
 public class Cnab400BancoDoBrasilTests
 {
+    [Fact]
+    public void BancoDoBrasil_Convenio7_RemessaByteExata()
+    {
+        // Fixture preenchida a partir da tabela dos registros 0, 7, 5/99 e 9 do CBR641 Pos7.
+        // https://www.bb.com.br/docs/pub/emp/empl/dwn/Doc2627CBR641Pos7.pdf
+        var esperado = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Golden", "001_cobranca_400.rem"));
+        var conteudo = GeradorRemessa400.Gerar(Milestone3Fixtures.Remessa400(Bancos.BancoDoBrasil));
+        Assert.Equal(esperado, Encoding.Latin1.GetBytes(conteudo));
+    }
+
     [Fact]
     public void BancoDoBrasil_Convenio7_CamposDoManual()
     {

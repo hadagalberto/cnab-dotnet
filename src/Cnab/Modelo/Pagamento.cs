@@ -1,5 +1,7 @@
 namespace Cnab.Modelo;
 
+using System.Text.RegularExpressions;
+
 /// <summary>
 /// Chave Pix com tipo inferido: CPF/CNPJ, celular, e-mail ou chave aleatória
 /// (evp). Regras de formato conforme o Pix (Banco Central do Brasil,
@@ -7,6 +9,11 @@ namespace Cnab.Modelo;
 /// </summary>
 public sealed record ChavePix
 {
+    // Banco Central, API do DICT, seção Chave (EMAIL).
+    private static readonly Regex EmailDict = new(
+        @"\A[a-z0-9.!#$'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\z",
+        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+
     /// <summary>Tipo da chave Pix.</summary>
     public enum TipoChave
     {
@@ -50,24 +57,24 @@ public sealed record ChavePix
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(valor);
 
-        var digitos = new string([.. valor.Where(char.IsDigit)]);
-        if (digitos.Length == 11 && valor.Length == 11 && DocumentoFiscal.EhValido(digitos))
+        if (valor.Length == 11 && valor.All(char.IsAsciiDigit) && DocumentoFiscal.EhValido(valor))
         {
-            return new ChavePix(TipoChave.Cpf, digitos);
+            return new ChavePix(TipoChave.Cpf, valor);
         }
 
-        if (digitos.Length == 14 && valor.Length == 14 && DocumentoFiscal.EhValido(digitos))
+        if (valor.Length == 14 && valor.All(char.IsAsciiDigit) && DocumentoFiscal.EhValido(valor))
         {
-            return new ChavePix(TipoChave.Cnpj, digitos);
+            return new ChavePix(TipoChave.Cnpj, valor);
         }
 
         var trim = valor.Trim();
-        if (trim.StartsWith("+55", StringComparison.Ordinal) && digitos.Length == 13)
+        if (trim.Length == 14 && trim.StartsWith("+55", StringComparison.Ordinal)
+            && trim.AsSpan(3).IndexOfAnyExceptInRange('0', '9') == -1)
         {
-            return new ChavePix(TipoChave.Celular, trim.ToLowerInvariant());
+            return new ChavePix(TipoChave.Celular, trim);
         }
 
-        if (trim.Contains('@') && !trim.Contains(' ') && EmailValido(trim))
+        if (trim.Length <= 77 && trim.All(char.IsAscii) && EmailDict.IsMatch(trim.ToLowerInvariant()))
         {
             return new ChavePix(TipoChave.Email, trim.ToLowerInvariant());
         }
@@ -80,21 +87,6 @@ public sealed record ChavePix
         throw new ArgumentException(
             "Valor não corresponde a um formato válido de chave Pix (CPF, CNPJ, celular +55, e-mail ou chave aleatória).",
             nameof(valor));
-    }
-
-    private static bool EmailValido(string email)
-    {
-        var arrobas = 0;
-        foreach (var c in email)
-        {
-            if (c == '@')
-            {
-                arrobas++;
-            }
-        }
-
-        var posicao = email.IndexOf('@', StringComparison.Ordinal);
-        return arrobas == 1 && posicao > 0 && posicao < email.Length - 1;
     }
 
     private static bool EhUuid(string valor)

@@ -97,9 +97,7 @@ public static class LinhaDigitavel
     /// <exception cref="ArgumentException">Formato inválido.</exception>
     public static string SomenteDigitos(string linha)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(linha);
-        var digitos = new string([.. linha.Where(char.IsAsciiDigit)]);
-        return ExigirDigitos(digitos);
+        return ExigirDigitos(ExtrairDigitos(linha));
     }
 
     /// <summary>
@@ -154,5 +152,29 @@ public static class LinhaDigitavel
         }
 
         return digitos;
+    }
+
+    // Os manuais representam os grupos com separadores, nunca com outros caracteres.
+    internal static string ExtrairDigitos(string texto)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(texto);
+        Span<char> digitos = stackalloc char[Arrecadacao.TamanhoLinha];
+        var quantidade = 0;
+        foreach (var caractere in texto)
+        {
+            if (caractere is ' ' or '.' or '-')
+            {
+                continue;
+            }
+
+            if (!char.IsAsciiDigit(caractere) || quantidade == digitos.Length)
+            {
+                throw new ArgumentException("Código de pagamento contém caracteres inválidos ou mais de 48 dígitos.", nameof(texto));
+            }
+
+            digitos[quantidade++] = caractere;
+        }
+
+        return new string(digitos[..quantidade]);
     }
 }
