@@ -7,6 +7,20 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.1.0] — 2026-12-18
+
+Primeira versão publicada no NuGet: `Cnab` (biblioteca) e `Cnab.Cli`
+(ferramenta `cnab`, `dotnet tool install --global Cnab.Cli`).
+
+### Publicação
+
+- Workflow `release.yml`: a cada tag `v*` igual à `VersionPrefix`, compila,
+  testa, gera e confere os pacotes e os publica com Trusted Publishing do
+  NuGet (OIDC do GitHub, sem chave de API guardada), pelo ambiente `nuget`,
+  que só aceita tags `v*`. Um 409 do nuget.org só passa se a versão existir
+  de fato, para que um ID reservado não apareça como "already exists".
+- README, CONTRIBUTING e SPEC: o projeto agora publica no NuGet.
+
 ### Auditoria independente 2026-12
 
 - Leitura Banco do Brasil CBR643 (convênios de 7 dígitos) e segmento T de

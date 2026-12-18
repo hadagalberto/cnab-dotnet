@@ -1,5 +1,8 @@
 # Cnab.NET
 
+[![NuGet Cnab](https://img.shields.io/nuget/v/Cnab.svg?label=Cnab)](https://www.nuget.org/packages/Cnab)
+[![NuGet Cnab.Cli](https://img.shields.io/nuget/v/Cnab.Cli.svg?label=Cnab.Cli)](https://www.nuget.org/packages/Cnab.Cli)
+
 **Cnab.NET** é uma biblioteca .NET e a ferramenta `cnab` para gerar arquivos
 CNAB de remessa e ler retornos (CNAB 240 e CNAB 400) de cobrança e pagamentos
 dos principais bancos brasileiros.
@@ -64,7 +67,16 @@ dotnet format Cnab.slnx --verify-no-changes       # lint
 
 ## Instalação
 
-Nenhum pacote foi publicado no NuGet ainda. Hoje, instale a partir do código:
+Os pacotes estão no NuGet: [`Cnab`](https://www.nuget.org/packages/Cnab)
+(biblioteca) e [`Cnab.Cli`](https://www.nuget.org/packages/Cnab.Cli)
+(ferramenta `cnab`).
+
+```bash
+dotnet add package Cnab
+dotnet tool install --global Cnab.Cli   # comando: cnab
+```
+
+Para testar mudanças ainda não publicadas, gere o pacote a partir do código:
 
 ```bash
 git clone https://github.com/hadagalberto/cnab-dotnet.git
@@ -78,8 +90,7 @@ dotnet add package Cnab --version 0.1.0 --source /caminho/para/cnab-dotnet/artif
 Também funciona referenciar o projeto diretamente
 (`dotnet add reference /caminho/para/cnab-dotnet/src/Cnab/Cnab.csproj`).
 [examples/Consumer](examples/Consumer) mostra um projeto que consome o pacote
-local; o CI o executa a cada push depois de `dotnet pack`. Quando o pacote for
-publicado, bastará `dotnet add package Cnab`.
+local; o CI o executa a cada push depois de `dotnet pack`.
 
 ## Biblioteca: gerar uma remessa CNAB 400
 
@@ -186,7 +197,8 @@ delimitador final. A leitura de arquivo descarta um BOM inicial.
 
 ## CLI `cnab`
 
-A ferramenta é um dotnet tool local (`Cnab.Cli`, comando `cnab`). Como o
+A ferramenta é um dotnet tool (`Cnab.Cli`, comando `cnab`), instalado com
+`dotnet tool install --global Cnab.Cli`. Para rodar a partir do código, como o
 projeto é multi-alvo, ao usar `dotnet run` informe o framework:
 
 ```bash
@@ -207,7 +219,7 @@ dotnet run --project src/Cnab.Cli --framework net10.0 -- \
   generate examples/titulos.json --bank 237 --layout 400 --output remessa.rem
 ```
 
-Para instalar como ferramenta local (sem publicar nada):
+Para instalar a ferramenta gerada a partir do código (sem publicar nada):
 
 ```bash
 dotnet pack src/Cnab.Cli -c Release -o ./.tools
@@ -297,5 +309,5 @@ Fora desta versão, em ordem de prioridade (nada disso está implementado):
 
 ## Licença
 
-MIT — [LICENSE](LICENSE). Os pacotes `Cnab` e `Cnab.Cli` (versão 0.1.0) são
-gerados pelo CI apenas como artefatos locais; nada é publicado no NuGet.
+MIT — [LICENSE](LICENSE). Os pacotes `Cnab` e `Cnab.Cli` são publicados no
+NuGet pelo workflow de release (`.github/workflows/release.yml`) a cada tag `v*`.

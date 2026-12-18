@@ -14,7 +14,7 @@ NOT a toy: no stubs, no TODO, no NotImplementedException, no skipped or placehol
 .NET 8 and .NET 10 multi-target (netstandard2.0 too if feasible without hurting the API), C# latest, nullable enabled, TreatWarningsAsErrors, analyzers on.
 xUnit + FluentAssertions-free assertions (use xUnit Assert or Shouldly), FsCheck property tests, Verify snapshot tests, BenchmarkDotNet project.
 `.gitattributes` `* text=auto eol=lf` and explicit CRLF handling in the writer (CNAB files use CRLF; option for LF). CI GitHub Actions ubuntu/windows/macos.
-Packages: `Cnab` (core), `Cnab.Cli` (dotnet tool `cnab`). README.md (pt-BR) + README.en.md, CHANGELOG, CONTRIBUTING, LICENSE. Do not publish to NuGet.
+Packages: `Cnab` (core), `Cnab.Cli` (dotnet tool `cnab`). README.md (pt-BR) + README.en.md, CHANGELOG, CONTRIBUTING, LICENSE. Published to NuGet only by the release workflow on a `v*` tag (owner decision, 2026-12; this replaces the original "do not publish" rule).
 
 ## Core
 - Fixed-width record engine: declarative field definitions (position, length, type num/alfa, decimals, date formats DDMMAA/DDMMAAAA, padding rules, uppercase and accent stripping to the CNAB charset), source-generated or cached-compiled readers/writers (no reflection per record), line length validation (240/400), precise errors with line/column/field name.

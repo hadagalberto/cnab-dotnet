@@ -13,8 +13,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
-    <!-- Shared package metadata. Packages are built in CI as artifacts only;
-         nothing is pushed to NuGet (see README, "Instalação"). -->
+    <!-- Shared package metadata. CI builds the packages as artifacts; only the
+         release workflow (.github/workflows/release.yml) pushes them to NuGet. -->
     <VersionPrefix>0.1.0</VersionPrefix>
     <Authors>Hadagalberto Junior</Authors>
     <Company>Hadagalberto Junior</Company>

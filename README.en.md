@@ -1,5 +1,8 @@
 # Cnab.NET
 
+[![NuGet Cnab](https://img.shields.io/nuget/v/Cnab.svg?label=Cnab)](https://www.nuget.org/packages/Cnab)
+[![NuGet Cnab.Cli](https://img.shields.io/nuget/v/Cnab.Cli.svg?label=Cnab.Cli)](https://www.nuget.org/packages/Cnab.Cli)
+
 **Cnab.NET** is a .NET library and the `cnab` tool to generate CNAB remessa
 files and parse retorno files (CNAB 240 and CNAB 400) for Brazilian boleto
 collection and supplier payments.
@@ -64,7 +67,16 @@ dotnet format Cnab.slnx --verify-no-changes       # lint
 
 ## Installation
 
-No package has been published to NuGet yet. Today, install from source:
+The packages are on NuGet: [`Cnab`](https://www.nuget.org/packages/Cnab)
+(library) and [`Cnab.Cli`](https://www.nuget.org/packages/Cnab.Cli)
+(the `cnab` tool).
+
+```bash
+dotnet add package Cnab
+dotnet tool install --global Cnab.Cli   # command: cnab
+```
+
+To try unreleased changes, build the package from source:
 
 ```bash
 git clone https://github.com/hadagalberto/cnab-dotnet.git
@@ -78,8 +90,7 @@ dotnet add package Cnab --version 0.1.0 --source /path/to/cnab-dotnet/artifacts
 A project reference also works
 (`dotnet add reference /path/to/cnab-dotnet/src/Cnab/Cnab.csproj`).
 [examples/Consumer](examples/Consumer) is a project that consumes the local
-package; CI runs it on every push after `dotnet pack`. Once the package is
-published, `dotnet add package Cnab` will be enough.
+package; CI runs it on every push after `dotnet pack`.
 
 ## Library: generate a CNAB 400 remessa
 
@@ -185,7 +196,8 @@ the presence or absence of a final delimiter. The file reader drops an initial B
 
 ## `cnab` CLI
 
-The tool is a local dotnet tool (`Cnab.Cli`, command name `cnab`). Because it
+The tool is a dotnet tool (`Cnab.Cli`, command name `cnab`), installed with
+`dotnet tool install --global Cnab.Cli`. To run it from source, because it
 multi-targets, pass the framework when using `dotnet run`:
 
 ```bash
@@ -206,7 +218,7 @@ dotnet run --project src/Cnab.Cli --framework net10.0 -- \
   generate examples/titulos.json --bank 237 --layout 400 --output remessa.rem
 ```
 
-Install it as a local tool (nothing is published):
+Install the tool built from source (nothing is published):
 
 ```bash
 dotnet pack src/Cnab.Cli -c Release -o ./.tools
@@ -296,5 +308,6 @@ Not in this version, in priority order (none of this is implemented):
 
 ## License
 
-MIT — [LICENSE](LICENSE). The `Cnab` and `Cnab.Cli` packages (version 0.1.0)
-are built by CI as local artifacts only; nothing is published to NuGet.
+MIT — [LICENSE](LICENSE). The `Cnab` and `Cnab.Cli` packages are published
+to NuGet by the release workflow (`.github/workflows/release.yml`) on every
+`v*` tag.

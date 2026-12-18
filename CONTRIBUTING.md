@@ -37,8 +37,9 @@ uma contribuição.
 5. Novos layouts de banco exigem vetores de teste do manual oficial (golden
    files) e atualização de `docs/layouts.md`.
 6. Mudanças na CLI devem vir acompanhadas de testes em `CliTests` cobrindo
-   tanto o caminho válido quanto o inválido (códigos de saída 0, 1 e 2). A
-   CLI é uma ferramenta local: não publicar pacotes em NuGet.
+   tanto o caminho válido quanto o inválido (códigos de saída 0, 1 e 2).
+   Pacotes só são publicados no NuGet pelo workflow de release, a partir de
+   uma tag `v*`; não publique manualmente.
 7. Novos campos/registros devem entrar também nos geradores FsCheck de
    `ArbitrariosLayouts`, para que a propriedade de comprimento exato, o
    round-trip e os totais de trailer continuem cobrindo **todos** os layouts.
@@ -57,4 +58,4 @@ atômicos são preferidos.
 ## Licença
 
 Ao contribuir, você concorda que sua contribuição será licenciada sob a MIT
-(o projeto não publica pacotes em NuGet por decisão do SPEC).
+(os pacotes `Cnab` e `Cnab.Cli` são publicados no NuGet sob a mesma licença).
