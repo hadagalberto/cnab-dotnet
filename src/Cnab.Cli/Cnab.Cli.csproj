@@ -4,8 +4,8 @@
     <OutputType>Exe</OutputType>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <Description>Ferramenta dotnet cnab: valida, lê, inspeciona e gera arquivos CNAB 240/400.</Description>
-    <!-- Ferramenta local (SPEC proíbe publicar em NuGet): o pacote é apenas
-         um artefato para instalação local a partir de um diretório de fontes. -->
+    <!-- dotnet tool publicado no NuGet pelo workflow de release
+         ("dotnet tool install" com a opção global). -->
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>cnab</ToolCommandName>
     <PackageId>Cnab.Cli</PackageId>
